@@ -224,7 +224,7 @@
     <a href="#">Tabla de talles</a>
     <a href="#">Defensa de las y los consumidores</a>
   </div>
-  <div class="copy">© 2026 KIKI CALAFATE</div>
+  <div class="copy">© 2026 KIKI CALAFATE<br>Fotos de muestra: Unsplash. Se reemplazan por fotos propias.</div>
 </footer>
 
 <script>
@@ -233,7 +233,7 @@
 
   // Productos de ejemplo. Para usar datos reales, se reemplaza esta lista.
   // Para poner la foto real de un producto, se agrega foto: "fotos/nombre.jpg" en su línea.
-  // Si un producto no tiene foto, se muestra el dibujo de su categoría.
+  // Si un producto no tiene foto propia, se muestra la foto de muestra de su categoría (Unsplash).
   var productos = [
     { id: "CAL-001", categoria: "Calzas", nombre: "Calza larga tiro alto", precio: 18000, talles: "S, M, L, XL" },
     { id: "CAL-002", categoria: "Calzas", nombre: "Calza corta con bolsillo", precio: 14000, talles: "S, M, L" },
@@ -266,14 +266,43 @@
     Suplementos: '<svg viewBox="0 0 200 150" role="img" aria-label="Suplemento"><g fill="url(#crema)" stroke="#d4af37" stroke-width="1.5" stroke-linejoin="round"><rect x="62" y="18" width="76" height="20" rx="5"/><rect x="66" y="38" width="68" height="96" rx="7"/></g><rect x="72" y="58" width="56" height="52" rx="4" fill="#1a1a1a" stroke="#d4af37" stroke-width="1"/><text x="100" y="82" text-anchor="middle" font-size="10" font-family="Arial" font-weight="bold" fill="#d4af37">CREATINA</text><text x="100" y="98" text-anchor="middle" font-size="9" font-family="Arial" fill="#f4dec1">300 g</text></svg>'
   };
 
-  function imagenProducto(p) {
-    if (p.foto) { return '<img src="' + p.foto + '" alt="' + p.nombre + '">'; }
-    return ICONOS[p.categoria] || "";
+  var FOTOS_CATEGORIA = {
+    Calzas: "https://images.unsplash.com/photo-1579804234303-30797fe9c837?ixlib=rb-4.1.0&q=75&fm=jpg&w=600&h=600&fit=crop&crop=entropy&cs=tinysrgb",
+    Conjuntos: "https://images.unsplash.com/photo-1715609104583-f627752d2bbb?ixlib=rb-4.1.0&q=75&fm=jpg&w=600&h=600&fit=crop&crop=entropy&cs=tinysrgb",
+    Remeras: "https://images.unsplash.com/photo-1600609842388-3e2ed2a1454a?ixlib=rb-4.1.0&q=75&fm=jpg&w=600&h=600&fit=crop&crop=entropy&cs=tinysrgb",
+    Camperas: "https://images.unsplash.com/photo-1793367890223-00dd920fbb84?ixlib=rb-4.1.0&q=75&fm=jpg&w=600&h=600&fit=crop&crop=entropy&cs=tinysrgb",
+    Gorras: "https://images.unsplash.com/photo-1691256676359-20e5c6d4bc92?ixlib=rb-4.1.0&q=75&fm=jpg&w=600&h=600&fit=crop&crop=entropy&cs=tinysrgb",
+    Suplementos: "https://images.unsplash.com/photo-1664787020149-ebb836adcf3c?ixlib=rb-4.1.0&q=75&fm=jpg&w=600&h=600&fit=crop&crop=entropy&cs=tinysrgb"
+  };
+
+  // Las fotos se buscan en este orden, y se usa la primera que exista:
+  //   1) fotos/CODIGO.jpg        (foto propia del producto, por ejemplo fotos/CAL-001.jpg)
+  //   2) fotos/categoria.jpg     (foto de la categoría, por ejemplo fotos/calzas.jpg)
+  //   3) la foto de muestra de Unsplash
+  function listaFotos(p) {
+    return [p.foto, "fotos/" + p.id + ".jpg", "fotos/" + p.categoria.toLowerCase() + ".jpg", FOTOS_CATEGORIA[p.categoria]].filter(Boolean);
   }
+
+  function ponerFoto(contenedor, fuentes, alt) {
+    contenedor.innerHTML = "";
+    var img = document.createElement("img");
+    var i = 0;
+    img.alt = alt;
+    img.loading = "lazy";
+    img.onerror = function () {
+      i += 1;
+      if (i < fuentes.length) { img.src = fuentes[i]; } else { img.remove(); }
+    };
+    img.src = fuentes[0];
+    contenedor.appendChild(img);
+  }
+
+  function imagenProducto() { return ""; }
 
   function ponerIlustraciones() {
     document.querySelectorAll("[data-ilu]").forEach(function (el) {
-      el.innerHTML = ICONOS[el.getAttribute("data-ilu")] || "";
+      var c = el.getAttribute("data-ilu");
+      ponerFoto(el, ["fotos/" + c.toLowerCase() + ".jpg", FOTOS_CATEGORIA[c]], c);
     });
   }
 
@@ -316,6 +345,7 @@
         '<div class="precio">' + formatoPrecio(p.precio) + '</div>' +
         '<button class="agregar">Agregar al pedido</button>';
       d.querySelector("button").onclick = function () { agregar(p); };
+      ponerFoto(d.querySelector(".imagen"), listaFotos(p), p.nombre);
       cont.appendChild(d);
     });
   }
