@@ -279,8 +279,15 @@
   //   1) fotos/CODIGO.jpg        (foto propia del producto, por ejemplo fotos/CAL-001.jpg)
   //   2) fotos/categoria.jpg     (foto de la categoría, por ejemplo fotos/calzas.jpg)
   //   3) la foto de muestra de Unsplash
+  // Para un nombre (calzas, CAL-001) prueba suelta y dentro de fotos/, en minúscula, con jpg, jpeg, png y webp.
+  function variantes(nombre) {
+    var base = String(nombre).toLowerCase(), r = [], exts = ["jpg", "jpeg", "png", "webp"];
+    exts.forEach(function (e) { r.push(base + "." + e); });
+    exts.forEach(function (e) { r.push("fotos/" + base + "." + e); });
+    return r;
+  }
   function listaFotos(p) {
-    return [p.foto, "fotos/" + p.id + ".jpg", "fotos/" + p.categoria.toLowerCase() + ".jpg", FOTOS_CATEGORIA[p.categoria]].filter(Boolean);
+    return [p.foto].concat(variantes(p.id), variantes(p.categoria), [FOTOS_CATEGORIA[p.categoria]]).filter(Boolean);
   }
 
   function ponerFoto(contenedor, fuentes, alt) {
@@ -302,7 +309,7 @@
   function ponerIlustraciones() {
     document.querySelectorAll("[data-ilu]").forEach(function (el) {
       var c = el.getAttribute("data-ilu");
-      ponerFoto(el, ["fotos/" + c.toLowerCase() + ".jpg", FOTOS_CATEGORIA[c]], c);
+      ponerFoto(el, variantes(c).concat([FOTOS_CATEGORIA[c]]), c);
     });
   }
 
