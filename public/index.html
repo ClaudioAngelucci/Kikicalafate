@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title><!--TITLE--></title>
+<meta name="description" content="<!--DESCRIPTION-->">
+<link rel="icon" href="<!--FAVICON-->">
+<link rel="stylesheet" href="/store.css">
+<!--SITE_DATA-->
+</head>
+<body>
+<div id="app">
+  <header id="cabecera"></header>
+  <div class="buscador" id="buscador-wrap">
+    <input type="search" id="buscar" aria-label="Buscar productos">
+  </div>
+  <main id="vista"></main>
+  <footer id="pie"></footer>
+</div>
+
+<div id="carrito-panel" class="panel" role="dialog" aria-modal="true" aria-labelledby="carrito-titulo">
+  <div class="panel-cuerpo">
+    <h2 id="carrito-titulo">Tu pedido</h2>
+    <div id="lineas"></div>
+    <div id="carrito-extra"></div>
+  </div>
+</div>
+
+<div id="menu-panel" class="panel" role="dialog" aria-modal="true" aria-label="Menú">
+  <div class="panel-cuerpo" id="menu-cuerpo"></div>
+</div>
+
+<div id="aviso" role="status" aria-live="polite"></div>
+<script src="/store.js"></script>
+</body>
+</html>

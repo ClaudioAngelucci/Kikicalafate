@@ -1,0 +1,13 @@
+{
+  "name": "kiki-calafate",
+  "version": "1.0.0",
+  "description": "Tienda Kiki Calafate con panel de administración",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
