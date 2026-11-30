@@ -21,6 +21,8 @@
 html { scroll-padding-top: env(safe-area-inset-top, 0px); }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
+  overflow-x: hidden;
+  overflow-x: clip;
   font-family: var(--fuente-texto);
   background-color: var(--fondo);
   color: var(--texto);
@@ -98,6 +100,20 @@ a.beneficio .flecha-ben { margin-left: auto; color: var(--dorado); font-size: 26
 }
 .banner-texto { position: relative; padding: 20px; font-size: 22px; font-weight: bold; }
 .banner-texto small { display: block; font-size: 14px; font-weight: normal; margin-top: 4px; color: var(--crema); }
+
+.hero-video {
+  position: relative; width: 100vw; margin: 16px 0 8px calc(50% - 50vw);
+  height: calc(var(--alto, 70) * 1vh); height: calc(var(--alto, 70) * 1svh);
+  min-height: 300px; max-height: 860px; overflow: hidden;
+  background: #000 center / cover no-repeat; display: flex; align-items: flex-end;
+}
+.hero-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s; }
+.hero-video.reproduciendo video { opacity: 1; }
+.hero-capa { position: absolute; inset: 0; pointer-events: none; }
+.hero-texto { position: relative; width: 100%; max-width: var(--ancho); margin: 0 auto; padding: 28px 20px 34px; }
+.hero-texto h2 { font-family: var(--fuente-titulos); font-size: clamp(28px, 6vw, 52px); line-height: 1.05; margin-bottom: 8px; text-shadow: 0 2px 18px rgba(0,0,0,.5); }
+.hero-texto p { color: var(--crema); font-size: clamp(15px, 2.4vw, 19px); margin-bottom: 16px; text-shadow: 0 1px 10px rgba(0,0,0,.6); }
+.hero-texto .btn { padding: 13px 22px; font-size: 15px; border-radius: 12px; }
 
 h2.titulo, h1.titulo { margin: 24px 16px 12px; font-size: 26px; }
 .encabezado-seccion { display: flex; align-items: baseline; justify-content: space-between; padding-right: 16px; }

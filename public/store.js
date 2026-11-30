@@ -429,6 +429,54 @@
   }
   function nodo(html) { var d = document.createElement("div"); d.innerHTML = html; return d; }
 
+  // Video de portada: ancho completo, sin sonido, en bucle. Para no poner lenta la página
+  // se muestra primero la foto de portada y el video se carga recién cuando la página
+  // terminó de cargar y la sección está a la vista. Si el teléfono tiene activado el
+  // ahorro de datos o el usuario pidió "reducir movimiento", queda solo la foto.
+  function videoNodo(s) {
+    var celular = window.matchMedia("(max-width: 700px)").matches;
+    var src = (celular && s.videoCelular) ? s.videoCelular : (s.video || s.videoCelular);
+    if (!src && !s.poster) return null;
+    var alto = Math.min(100, Math.max(30, Number(s.alto) || 70));
+    var osc = Math.min(80, Math.max(0, Number(s.oscurecer) || 0)) / 100;
+    var sec = document.createElement("section");
+    sec.className = "hero-video";
+    sec.style.setProperty("--alto", alto);
+    if (s.poster) sec.style.backgroundImage = 'url("' + encodeURI(safeUrl(s.poster)) + '")';
+    var link = s.botonLink ? safeUrl(s.botonLink) : "";
+    sec.innerHTML = (src ? '<video muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true"' + (s.poster ? ' poster="' + esc(safeUrl(s.poster)) + '"' : "") + "></video>" : "") +
+      '<div class="hero-capa" style="background:linear-gradient(to top, rgba(0,0,0,' + Math.min(.9, osc + .35) + '), rgba(0,0,0,' + osc + ') 60%)"></div>' +
+      (s.titulo || s.subtitulo || s.botonTexto ? '<div class="hero-texto">' +
+        (s.titulo ? "<h2>" + esc(s.titulo) + "</h2>" : "") + (s.subtitulo ? "<p>" + esc(s.subtitulo) + "</p>" : "") +
+        (s.botonTexto ? '<a class="btn" href="' + esc(link || "/productos") + '"' + (/^https?:/i.test(link) ? ' target="_blank" rel="noopener"' : "") + ">" + esc(s.botonTexto) + "</a>" : "") +
+        "</div>" : "");
+    var video = sec.querySelector("video");
+    if (!video) return sec;
+    video.muted = true; // necesario para que el navegador permita la reproducción automática
+    var ahorro = navigator.connection && navigator.connection.saveData;
+    var quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (ahorro || quieto) { video.remove(); return sec; }
+    var cargado = false;
+    function cargar() {
+      if (cargado) return; cargado = true;
+      video.src = src; video.preload = "auto";
+      var p = video.play(); if (p && p.catch) p.catch(function () { /* si el navegador no deja, queda la foto */ });
+    }
+    function cuandoCargue(fn) { if (document.readyState === "complete") setTimeout(fn, 150); else window.addEventListener("load", function () { setTimeout(fn, 150); }, { once: true }); }
+    video.addEventListener("playing", function () { sec.classList.add("reproduciendo"); });
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          if (!document.body.contains(sec)) { io.disconnect(); return; }
+          if (e.isIntersecting) { cuandoCargue(function () { cargar(); if (video.paused && cargado) video.play().catch(function () {}); }); }
+          else if (cargado) video.pause();
+        });
+      }, { threshold: 0.15 });
+      io.observe(sec);
+    } else cuandoCargue(cargar);
+    return sec;
+  }
+
   // ------------------------------------------------------------ páginas
   var catalogoActivo = null;
   function vistaInicio(v) {
@@ -456,6 +504,7 @@
       else if (s.tipo === "ofertas") el = listaCorta(s.titulo || "Ofertas", productos.filter(enOferta), "/productos?oferta=true", s.limite);
       else if (s.tipo === "texto") el = nodo((s.titulo ? '<h2 class="titulo">' + esc(s.titulo) + "</h2>" : "") + '<div class="texto-libre">' + formato(s.texto) + "</div>");
       else if (s.tipo === "faq") el = nodo(faqHtml(s.titulo));
+      else if (s.tipo === "video") el = videoNodo(s);
       if (el) v.appendChild(el);
     }
   }
