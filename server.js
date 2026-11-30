@@ -151,7 +151,8 @@ const SETTINGS_SCHEMA = {
 const DESIGN_SCHEMA = {
   fondo: "c", superficie: "c", texto: "c", textoSecundario: "c", principal: "c", textoBoton: "c", crema: "c",
   borde: "c", acento: "c", ofertas: "c", nuevo: "c", whatsapp: "c", fuenteTitulos: "s", fuenteTexto: "s",
-  degradado: "b", fondoImagen: "s", fondoAnimado: ["ninguno", "patagonia", "fitness", "probador", "glaciar", "logo"], radio: "n", anchoMaximo: "n", columnas: "n"
+  degradado: "b", fondoImagen: "s", fondoAnimado: ["ninguno", "patagonia", "fitness", "probador", "glaciar", "logo"],
+  videoFondo: "s", videoFondoCelular: "s", videoFondoPoster: "s", videoFondoOscurecer: "n", radio: "n", anchoMaximo: "n", columnas: "n"
 };
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -682,6 +683,7 @@ async function adminApi(req, res, pathname) {
       if (col === "design") {
         next.radio = Math.min(40, Math.max(0, next.radio)); next.anchoMaximo = Math.min(1600, Math.max(360, next.anchoMaximo));
         next.columnas = Math.min(4, Math.max(1, Math.round(next.columnas)));
+        next.videoFondoOscurecer = Math.min(90, Math.max(0, Math.round(next.videoFondoOscurecer || 0)));
       }
       db[col] = next;
       audit(user, col === "settings" ? "Modificó la configuración" : "Modificó el diseño", Object.keys(b).join(", "));

@@ -150,6 +150,10 @@ function seed(newId) {
     degradado: true,
     fondoImagen: "",
     fondoAnimado: "ninguno",
+    videoFondo: "",
+    videoFondoCelular: "",
+    videoFondoPoster: "",
+    videoFondoOscurecer: 55,
     radio: 16,
     anchoMaximo: 720,
     columnas: 2
