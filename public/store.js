@@ -326,7 +326,13 @@
     var b = S.benefits || [];
     if (!b.length) return "";
     return '<section class="beneficios">' + b.map(function (x) {
-      return '<div class="beneficio"><div class="circulo">' + esc(x.icono) + "</div><div><strong>" + esc(x.titulo) + "</strong><span>" + esc(x.texto) + "</span></div></div>";
+      var inner = '<div class="circulo">' + esc(x.icono) + "</div><div><strong>" + esc(x.titulo) + "</strong><span>" + esc(x.texto) + "</span></div>";
+      var href = "";
+      if (x.accion === "whatsapp" && cfg.whatsapp) href = waUrl(x.mensaje || "");
+      else if (x.accion === "link" && x.link) href = safeUrl(x.link);
+      if (!href || href === "#") return '<div class="beneficio">' + inner + "</div>";
+      var ext = /^https?:/i.test(href);
+      return '<a class="beneficio con-link" href="' + esc(href) + '"' + (ext ? ' target="_blank" rel="noopener"' : "") + ">" + inner + '<span class="flecha-ben" aria-hidden="true">›</span></a>';
     }).join("") + "</section>";
   }
   function categoriasNodo(titulo) {

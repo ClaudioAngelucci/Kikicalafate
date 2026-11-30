@@ -73,6 +73,10 @@ header {
 }
 .beneficio { display: flex; gap: 14px; align-items: center; padding: 18px; border-bottom: 1px solid var(--borde); }
 .beneficio:last-child { border-bottom: none; }
+a.beneficio { color: inherit; text-decoration: none; cursor: pointer; transition: background .15s; }
+a.beneficio:hover, a.beneficio:active { background: rgba(255,255,255,0.04); }
+a.beneficio .flecha-ben { margin-left: auto; color: var(--dorado); font-size: 26px; line-height: 1; padding-left: 8px; }
+.beneficio > div:nth-child(2) { flex: 1; }
 .beneficio .circulo {
   flex: none; width: 50px; height: 50px; border-radius: 50%;
   border: 1px solid var(--dorado); color: var(--dorado);
