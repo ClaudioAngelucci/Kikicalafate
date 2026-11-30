@@ -1341,7 +1341,7 @@
           { key: "fuenteTitulos", label: "Tipografía de títulos", suggest: FUENTES, live: true },
           { key: "fuenteTexto", label: "Tipografía de texto", suggest: FUENTES, live: true }]),
         grupo("Fondo", "Una foto detrás de toda la tienda. Se oscurece para que no compita con los productos.", [
-          { key: "fondoAnimado", label: "Fondo animado", type: "select", options: [["ninguno", "Ninguno"], ["patagonia", "Patagonia en movimiento (montañas y red de puntos)"]], full: true, help: "Cordillera tipo Fitz Roy dibujada con líneas doradas y puntos que se mueven con el viento. Usa los colores de la paleta. No se ve en esta vista previa: guardá y mirá la tienda." },
+          { key: "fondoAnimado", label: "Fondo animado", type: "select", options: [["ninguno", "Ninguno"], ["patagonia", "Patagonia en movimiento (montañas y red de puntos)"], ["fitness", "Fitness en movimiento (íconos deportivos que se arman con puntos)"]], full: true, help: "Patagonia: cordillera tipo Fitz Roy con puntos que se mueven con el viento. Fitness: los puntos forman una pesa, un corazón, una pesa rusa, una zapatilla y un cronómetro, con una línea de latidos abajo. Usan los colores de la paleta. No se ven en esta vista previa: guardá y mirá la tienda." },
           { key: "fondoImagen", label: "Imagen de fondo (opcional)", type: "image" },
           { key: "degradado", label: "Usar el degradado de color en el fondo", type: "checkbox", full: true }]),
         grupo("Forma", null, [
