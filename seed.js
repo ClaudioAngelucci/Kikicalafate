@@ -55,9 +55,9 @@ function seed(newId) {
   ];
 
   const benefits = [
-    { id: newId(), icono: "🚚", titulo: "Envíos a domicilio", texto: "Coordiná tu entrega por WhatsApp", activo: true, orden: 1 },
-    { id: newId(), icono: "💳", titulo: "Tarjeta o transferencia", texto: "Mercado Pago o banco", activo: true, orden: 2 },
-    { id: newId(), icono: "👗", titulo: "Probate la ropa", texto: "Coordiná tu visita por WhatsApp", activo: true, orden: 3 }
+    { id: newId(), icono: "🚚", titulo: "Envíos a domicilio", texto: "Coordiná tu entrega por WhatsApp", accion: "whatsapp", mensaje: "Hola! Quiero coordinar un envío a domicilio.", link: "", activo: true, orden: 1 },
+    { id: newId(), icono: "💳", titulo: "Tarjeta o transferencia", texto: "Mercado Pago o banco", accion: "whatsapp", mensaje: "Hola! Quiero consultar por las formas de pago.", link: "", activo: true, orden: 2 },
+    { id: newId(), icono: "👗", titulo: "Probate la ropa", texto: "Coordiná tu visita por WhatsApp", accion: "whatsapp", mensaje: "Hola! Quiero coordinar una visita para probarme ropa.", link: "", activo: true, orden: 3 }
   ];
 
   const homeSections = [

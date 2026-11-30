@@ -70,6 +70,10 @@ function loadDb() {
   db.settings = Object.assign({}, base.settings, db.settings);
   db.design = Object.assign({}, base.design, db.design);
   db.sessions = (db.sessions || []).filter((s) => s.expira > Date.now());
+  // Beneficios creados antes de que fueran botones: por defecto abren WhatsApp.
+  db.benefits.forEach((b) => {
+    if (b.accion === undefined) { b.accion = "whatsapp"; b.mensaje = "Hola! Quiero consultar por: " + b.titulo; b.link = ""; }
+  });
   bootstrapAdmin();
   saveDb();
 }
@@ -116,7 +120,7 @@ const SCHEMAS = {
   categories: { nombre: "s", slug: "s", parentId: "s", imagen: "s", visible: "b", destacada: "b", orden: "n" },
   sizes: { nombre: "s", orden: "n" },
   banners: { titulo: "s", subtitulo: "s", imagen: "s", link: "s", desde: "d", hasta: "d", activo: "b", orden: "n" },
-  benefits: { icono: "s", titulo: "s", texto: "s", activo: "b", orden: "n" },
+  benefits: { icono: "s", titulo: "s", texto: "s", accion: ["whatsapp", "link", "ninguna"], mensaje: "t", link: "s", activo: "b", orden: "n" },
   homeSections: {
     tipo: ["beneficios", "banner", "categorias", "catalogo", "nuevos", "destacados", "ofertas", "texto", "faq"],
     titulo: "s", bannerId: "s", ancho: ["completo", "mitad"], texto: "t", limite: "n", activo: "b", orden: "n"
