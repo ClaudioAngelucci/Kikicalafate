@@ -1377,7 +1377,7 @@
     const pint = (v) => {
       loadFont(v.fuenteTitulos); loadFont(v.fuenteTexto);
       const ft = '"' + (v.fuenteTitulos || "Arial") + '", Arial, sans-serif', fx = '"' + (v.fuenteTexto || "Arial") + '", Arial, sans-serif';
-      const bg = (v.fondoImagen ? (v.degradado ? "linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,.6)), " : "") + 'url("' + encodeURI(v.fondoImagen) + '") center/cover, ' : "") +
+      const bg = (v.videoFondo || v.videoFondoCelular) && v.videoFondoPoster ? "linear-gradient(rgba(0,0,0," + ((v.videoFondoOscurecer || 0) / 100) + "),rgba(0,0,0," + ((v.videoFondoOscurecer || 0) / 100) + ")), url(\"" + encodeURI(v.videoFondoPoster) + "\") center/cover" : (v.fondoImagen ? (v.degradado ? "linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,.6)), " : "") + 'url("' + encodeURI(v.fondoImagen) + '") center/cover, ' : "") +
         (v.degradado ? "radial-gradient(circle at top left, " + v.principal + "40, transparent 40%), radial-gradient(circle at bottom right, " + v.acento + ", transparent 50%), " : "") + v.fondo;
       const r = Math.min(30, Number(v.radio) || 0);
       preview.innerHTML = "";
@@ -1420,6 +1420,11 @@
         grupo("Tipografía", "Podés elegir de la lista o escribir el nombre de cualquier fuente de Google Fonts.", [
           { key: "fuenteTitulos", label: "Tipografía de títulos", suggest: FUENTES, live: true },
           { key: "fuenteTexto", label: "Tipografía de texto", suggest: FUENTES, live: true }]),
+        grupo("Video de fondo", "Un video detrás de toda la tienda, que se reproduce solo, sin sonido y en bucle. Si cargás un video, reemplaza al fondo animado y a la imagen de fondo. Ideal: MP4 de 10 a 20 segundos y menos de 5 MB.", [
+          { key: "videoFondo", label: "Video para computadora (MP4 horizontal, ideal 1280×720)", type: "video", posterKey: "videoFondoPoster", full: true },
+          { key: "videoFondoCelular", label: "Video para celular (opcional, MP4 vertical, ideal 720×1280)", type: "video", posterKey: "videoFondoPoster", full: true, help: "Si no cargás uno, en el celular se usa el de computadora recortado." },
+          { key: "videoFondoPoster", label: "Foto que se ve mientras carga el video", type: "image", full: true, help: "Se saca sola del video al subirlo." },
+          { key: "videoFondoOscurecer", label: "Oscurecer el video (0 a 90)", type: "number", min: 0, max: 90, live: true, help: "Más alto = los textos y productos se leen mejor. Recomendado: 50 a 65." }]),
         grupo("Fondo", "Una foto detrás de toda la tienda. Se oscurece para que no compita con los productos.", [
           { key: "fondoAnimado", label: "Fondo animado", type: "select", options: [["ninguno", "Ninguno"], ["patagonia", "Patagonia en movimiento (montañas y red de puntos)"], ["fitness", "Fitness en movimiento (íconos deportivos que se arman con puntos)"], ["probador", "Probador Kiki (chicas con la ropa de la tienda, perchas y bolsa)"], ["glaciar", "Glaciar Perito Moreno (pared de hielo, lago y desprendimientos)"], ["logo", "Logo de estrellas (tu logo armado con estrellas que brillan)"]], full: true, help: "Patagonia: cordillera tipo Fitz Roy con puntos que se mueven con el viento. Fitness: los puntos forman una pesa, un corazón, una pesa rusa, una zapatilla y un cronómetro, con una línea de latidos abajo. Probador Kiki: una chica con conjunto en el probador, calza y remera en percha, una chica con campera y la bolsa con la K. Glaciar Perito Moreno: la pared de hielo sobre el lago, témpanos y desprendimientos que caen al agua. Logo de estrellas: tu logo se arma con estrellas, brilla, explota en una lluvia de estrellas y se vuelve a formar, con cielo estrellado y estrellas fugaces. Usan los colores de la paleta. No se ven en esta vista previa: guardá y mirá la tienda." },
           { key: "fondoImagen", label: "Imagen de fondo (opcional)", type: "image" },
