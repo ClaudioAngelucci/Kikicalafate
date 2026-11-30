@@ -149,7 +149,7 @@ const SETTINGS_SCHEMA = {
 const DESIGN_SCHEMA = {
   fondo: "c", superficie: "c", texto: "c", textoSecundario: "c", principal: "c", textoBoton: "c", crema: "c",
   borde: "c", acento: "c", ofertas: "c", nuevo: "c", whatsapp: "c", fuenteTitulos: "s", fuenteTexto: "s",
-  degradado: "b", fondoImagen: "s", fondoAnimado: ["ninguno", "patagonia", "fitness", "probador", "glaciar"], radio: "n", anchoMaximo: "n", columnas: "n"
+  degradado: "b", fondoImagen: "s", fondoAnimado: ["ninguno", "patagonia", "fitness", "probador", "glaciar", "logo"], radio: "n", anchoMaximo: "n", columnas: "n"
 };
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
