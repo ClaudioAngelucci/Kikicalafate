@@ -173,6 +173,7 @@
       return h("div", { class: "color-campo" }, pick, txt);
     }
     if (t === "image") return imageControl(f, state, set);
+    if (t === "video") return videoControl(f, state, set, changed);
     if (t === "images") return imagesControl(f, state, set);
     if (t === "talles") return tallesControl(f, state, set);
     // text, number, money, date, email, password, url
@@ -214,6 +215,71 @@
       };
       wrap.append(btn);
       if (url) wrap.append(h("button", { type: "button", class: "link rojo", onclick: () => { set(""); draw(); } }, "Quitar"));
+      wrap.dataset.url = url || "";
+    };
+    draw();
+    wrap.refresh = (st) => { if ((st[f.key] || "") !== wrap.dataset.url) draw(); };
+    return wrap;
+  }
+
+  // ---------- videos MP4: se suben como archivo y, si falta, se saca una foto del video para usar de portada
+  function subirVideo(file, onProgress) {
+    return new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest();
+      x.open("POST", "/api/admin/upload-video");
+      x.setRequestHeader("Content-Type", "video/mp4");
+      x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round(e.loaded / e.total * 100)); };
+      x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) { /* nada */ } if (x.status < 300) resolve(j); else reject(new Error(j.error || "No se pudo subir el video")); };
+      x.onerror = () => reject(new Error("Se cortó la conexión mientras subía el video"));
+      x.send(file);
+    });
+  }
+  function fotoDeVideo(url) {
+    return new Promise((resolve) => {
+      const v = document.createElement("video");
+      v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+      v.addEventListener("loadeddata", () => { v.currentTime = Math.min(1, (v.duration || 2) / 4); }, { once: true });
+      v.addEventListener("seeked", () => {
+        try {
+          const c = document.createElement("canvas"); const k = Math.min(1, 1600 / v.videoWidth);
+          c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+          c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+          let d = c.toDataURL("image/webp", .8); if (!d.startsWith("data:image/webp")) d = c.toDataURL("image/jpeg", .82);
+          resolve(d);
+        } catch (e) { resolve(null); }
+      }, { once: true });
+      v.addEventListener("error", () => resolve(null), { once: true });
+      setTimeout(() => resolve(null), 15000);
+    });
+  }
+  function videoControl(f, state, set, changed) {
+    const wrap = h("div", { class: "imagen-campo", style: "align-items:flex-start;flex-direction:column;gap:8px" });
+    const draw = () => {
+      wrap.innerHTML = "";
+      const url = state[f.key];
+      if (url) wrap.append(h("video", { src: url, muted: true, loop: true, autoplay: true, playsinline: true, style: "width:220px;max-height:160px;border-radius:8px;border:1px solid var(--line2);background:#000;object-fit:cover" }));
+      const input = h("input", { type: "file", accept: "video/mp4" });
+      const st = h("span", { class: "subiendo" });
+      input.onchange = async () => {
+        const file = input.files[0]; if (!file) return;
+        if (file.type && file.type !== "video/mp4") return toast("El video tiene que ser MP4", true);
+        if (file.size > 15 * 1048576) return toast("El video pesa " + (file.size / 1048576).toFixed(1) + " MB. El máximo es 15 MB (ideal: menos de 5 MB).", true);
+        if (file.size > 5 * 1048576) toast("Ojo: el video pesa " + (file.size / 1048576).toFixed(1) + " MB. Funciona, pero con menos de 5 MB carga más rápido en el celular.");
+        try {
+          const r = await subirVideo(file, (p) => { st.textContent = "Subiendo… " + p + "%"; });
+          set(r.url);
+          if (f.posterKey && !state[f.posterKey]) {
+            st.textContent = "Sacando una foto del video para la portada…";
+            const d = await fotoDeVideo(r.url);
+            if (d) { try { const up = await api("POST", "/api/admin/upload", { data: d }); state[f.posterKey] = up.url; changed(); } catch (e) { /* sin foto */ } }
+          }
+          toast("Video subido (" + r.mb + " MB)");
+          draw(); if (f.onUpload) f.onUpload();
+        } catch (e) { toast(e.message, true); st.textContent = ""; }
+      };
+      wrap.append(h("div", { style: "display:flex;gap:10px;align-items:center" },
+        h("span", { class: "btn outline sm file-btn" }, url ? "Cambiar video" : "Elegir video MP4", input),
+        url ? h("button", { type: "button", class: "link rojo", onclick: () => { set(""); draw(); } }, "Quitar") : null, st));
     };
     draw();
     return wrap;
@@ -1093,7 +1159,8 @@
   // ---------------------------------------------------------- Página principal
   const TIPOS = {
     beneficios: "Beneficios", banner: "Banner", categorias: "Categorías destacadas", catalogo: "Catálogo completo con filtros",
-    nuevos: "Productos nuevos", destacados: "Productos destacados", ofertas: "Ofertas", texto: "Texto libre", faq: "Preguntas frecuentes"
+    nuevos: "Productos nuevos", destacados: "Productos destacados", ofertas: "Ofertas", texto: "Texto libre", faq: "Preguntas frecuentes",
+    video: "Video de portada"
   };
   PAGES.portada = async (c) => {
     c.append(pageHead("Página principal", "La portada es esta lista, de arriba hacia abajo. Agregá los bloques que quieras y ordenalos con las flechas: podés poner un banner arriba de todo, después las categorías, otro banner más abajo y así. Los banners se cargan en Banners; acá se elige dónde va cada uno."));
@@ -1111,9 +1178,17 @@
         { key: "bannerId", label: "Banner", type: "select", full: true, options: [["", "— Elegí un banner —"]].concat(banners.map((b) => [b.id, (b.titulo || "Sin título") + (b.activo ? "" : " (inactivo)")])), show: () => s.tipo === "banner" },
         { key: "ancho", label: "Ancho", type: "select", options: [["completo", "Ancho completo"], ["mitad", "Mitad de ancho"]], show: () => s.tipo === "banner" },
         { key: "limite", label: "Cantidad de productos a mostrar", type: "number", min: 1, show: () => ["nuevos", "destacados", "ofertas"].includes(s.tipo) },
-        { key: "texto", label: "Texto", type: "textarea", full: true, rows: 6, show: () => s.tipo === "texto", help: "Una línea en blanco separa párrafos. «- » al principio arma una lista y «## » un subtítulo." }
+        { key: "texto", label: "Texto", type: "textarea", full: true, rows: 6, show: () => s.tipo === "texto", help: "Una línea en blanco separa párrafos. «- » al principio arma una lista y «## » un subtítulo." },
+        { key: "video", label: "Video para computadora (MP4, horizontal)", type: "video", posterKey: "poster", full: true, show: () => s.tipo === "video", help: "Ideal: 10 a 20 segundos, menos de 5 MB, 1280×720. Se reproduce solo, sin sonido y en bucle." },
+        { key: "videoCelular", label: "Video para celular (opcional, MP4 vertical)", type: "video", posterKey: "poster", full: true, show: () => s.tipo === "video", help: "Ideal 720×1280. Si no cargás uno, en el celular se usa el de computadora recortado." },
+        { key: "poster", label: "Foto de portada (se ve mientras carga el video)", type: "image", full: true, show: () => s.tipo === "video", help: "Se saca sola del video al subirlo. Podés cambiarla por otra." },
+        { key: "subtitulo", label: "Subtítulo (opcional)", full: true, show: () => s.tipo === "video" },
+        { key: "botonTexto", label: "Texto del botón (opcional)", placeholder: "Ver productos", show: () => s.tipo === "video" },
+        { key: "botonLink", label: "Link del botón", placeholder: "/productos", show: () => s.tipo === "video", suggest: ["/productos", "/productos?oferta=true", "/nosotros", "/contacto"] },
+        { key: "alto", label: "Alto (% de la pantalla)", type: "number", min: 30, max: 100, show: () => s.tipo === "video" },
+        { key: "oscurecer", label: "Oscurecer el video (0 a 80)", type: "number", min: 0, max: 80, show: () => s.tipo === "video", help: "Más alto = el texto se lee mejor." }
       ],
-      values: Object.assign({}, s, { limite: s.limite || 6 }),
+      values: Object.assign({}, s, { limite: s.limite || 6, alto: s.alto || 70, oscurecer: s.oscurecer == null ? 20 : s.oscurecer }),
       onSave: async (v) => { await api("PUT", "/api/admin/homeSections/" + s.id, v); toast("Bloque guardado"); await load(); }
     });
     function draw() {
@@ -1122,7 +1197,7 @@
       if (!secs.length) lista.append(h("p", { class: "desc" }, "La portada está vacía. Agregá un bloque."));
       secs.forEach((s, i) => {
         const b = s.tipo === "banner" ? banners.find((x) => x.id === s.bannerId) : null;
-        const sub = s.tipo === "banner" ? (b ? "Banner · " + (s.ancho === "mitad" ? "mitad de ancho" : "ancho completo") + (b.activo ? "" : " · el banner está inactivo") : "Banner · ⚠ sin banner elegido") : TIPOS[s.tipo];
+        const sub = s.tipo === "video" ? (s.video || s.videoCelular ? "Video de portada · " + (s.alto || 70) + "% de alto" : "Video de portada · ⚠ falta subir el video") : s.tipo === "banner" ? (b ? "Banner · " + (s.ancho === "mitad" ? "mitad de ancho" : "ancho completo") + (b.activo ? "" : " · el banner está inactivo") : "Banner · ⚠ sin banner elegido") : TIPOS[s.tipo];
         const chk = h("input", { type: "checkbox", checked: s.activo, onchange: () => intentar(async () => { await api("PUT", "/api/admin/homeSections/" + s.id, { activo: chk.checked }); await load(); }) });
         const mover = async (dir) => {
           const ids = secs.map((x) => x.id); const j = i + dir;
@@ -1131,7 +1206,7 @@
         };
         lista.append(h("div", { class: "bloque" + (s.activo ? "" : " inactivo") },
           h("div", { class: "flechas" }, h("button", { class: "flecha", disabled: i === 0, "aria-label": "Subir", onclick: () => mover(-1) }, "↑"), h("button", { class: "flecha", disabled: i === secs.length - 1, "aria-label": "Bajar", onclick: () => mover(1) }, "↓")),
-          b && b.imagen ? h("img", { class: "thumb", src: b.imagen, alt: "" }) : null,
+          b && b.imagen ? h("img", { class: "thumb", src: b.imagen, alt: "" }) : (s.tipo === "video" && s.poster ? h("img", { class: "thumb", src: s.poster, alt: "" }) : null),
           h("div", null, h("div", { class: "t" }, (s.tipo === "banner" && b ? b.titulo : s.titulo) || TIPOS[s.tipo]), h("div", { class: "s" }, sub)),
           h("div", { class: "der" },
             h("button", { class: "link", onclick: () => configurar(s) }, "Configurar"),
@@ -1145,7 +1220,12 @@
         const tipo = tipoSel.value;
         const created = await intentar(() => api("POST", "/api/admin/homeSections", { tipo, titulo: TIPOS[tipo], activo: true, ancho: "completo", limite: 6, bannerId: tipo === "banner" && banners[0] ? banners[0].id : "" }), "Bloque agregado al final");
         await load();
-        if (tipo === "banner" || tipo === "texto") configurar(secs.find((x) => x.id === created.id));
+        if (tipo === "video") {
+          // el video va arriba de todo en la portada
+          const ids = [created.id].concat(secs.filter((x) => x.id !== created.id).map((x) => x.id));
+          await api("POST", "/api/admin/homeSections/reorder", { ids }); await load();
+        }
+        if (tipo === "banner" || tipo === "texto" || tipo === "video") configurar(secs.find((x) => x.id === created.id));
       } }, "Agregar al final"),
       h("a", { class: "link", href: SITE_URL, target: "_blank", rel: "noopener", style: "margin-left:auto" }, "Ver la portada ↗")));
     c.append(lista);
