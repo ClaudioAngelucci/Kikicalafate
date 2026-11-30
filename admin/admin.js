@@ -1154,21 +1154,25 @@
 
   // ---------------------------------------------------------- Beneficios
   PAGES.beneficios = async (c) => {
-    c.append(pageHead("Beneficios", "Los recuadros con ícono de la portada (envíos, formas de pago, probador…). Para el ícono podés pegar un emoji, por ejemplo 🚚 💳 👗 🎁 ⭐ 📍."));
+    c.append(pageHead("Beneficios", "Los recuadros con ícono de la portada (envíos, formas de pago, probador…). Son botones: al tocarlos pueden abrir WhatsApp con un mensaje ya escrito o llevar a un link. Para el ícono podés pegar un emoji, por ejemplo 🚚 💳 👗 🎁 ⭐ 📍."));
     const box = h("div"); c.append(box);
     await crud(box, {
-      col: "benefits", inlineAdd: true, addLabel: "Agregar beneficio", sortable: true, newDefaults: { activo: true, icono: "⭐" },
+      col: "benefits", inlineAdd: true, addLabel: "Agregar beneficio", sortable: true, newDefaults: { activo: true, icono: "⭐", accion: "whatsapp", mensaje: "" },
       toggle: { key: "activo", hide: "Desactivar", show: "Activar" }, label: (x) => x.titulo,
       fields: () => [
         { key: "icono", label: "Ícono (emoji)", width: "110px", suggest: ["🚚", "💳", "👗", "🎁", "⭐", "📍", "💪", "🔁", "📦", "🏷️"] },
         { key: "titulo", label: "Título" },
         { key: "texto", label: "Texto" },
+        { key: "accion", label: "Al tocarlo", type: "select", options: [["whatsapp", "Abre WhatsApp"], ["link", "Va a un link"], ["ninguna", "No hace nada"]] },
+        { key: "mensaje", label: "Mensaje de WhatsApp", placeholder: "Hola! Quiero coordinar un envío.", show: (v) => v.accion === "whatsapp" },
+        { key: "link", label: "Link", placeholder: "/p/tabla-de-talles o https://...", show: (v) => v.accion === "link", suggest: ["/productos", "/productos?oferta=true", "/nosotros", "/contacto", "/preguntas-frecuentes"] },
         { key: "activo", label: "Activo", type: "checkbox", auto: true }
       ],
       columns: [
         { label: "Ícono", cell: (x) => h("span", { style: "font-size:20px" }, x.icono) },
         { label: "Título", cell: (x) => h("span", { class: "b" }, x.titulo) },
         { label: "Texto", cell: (x) => x.texto },
+        { label: "Al tocarlo", cell: (x) => x.accion === "whatsapp" ? h("span", null, "WhatsApp", h("span", { class: "peq" }, x.mensaje || "")) : x.accion === "link" ? h("span", null, "Link", h("span", { class: "peq" }, x.link || "⚠ falta el link")) : h("span", { class: "peq" }, "Nada") },
         { label: "Estado", cell: (x) => x.activo ? pill("Activo", "verde") : pill("Inactivo") }
       ]
     });
