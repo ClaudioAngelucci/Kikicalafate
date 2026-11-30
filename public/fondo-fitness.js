@@ -1,4 +1,4 @@
-// Fondo animado "Fitness": una red de puntos dorados que se juntan para formar
+// Fondo animado "Fitness" (y su variante "Probador"): una red de puntos dorados que se juntan para formar
 // íconos deportivos (pesa, corazón, pesa rusa, zapatilla, cronómetro), se
 // sostienen un momento y se dispersan para formar el siguiente. Abajo corre
 // una línea de latidos. Toma los colores del diseño de la tienda.
@@ -42,41 +42,58 @@
     { nombre: "zapatilla", trazos: [[[-1, .45], [-1, -.05], [-.92, -.25], [-.7, -.28], [-.55, -.1], [-.3, 0], [.1, .05], [.55, .12], [.85, .2], [1, .35], [1, .45], [-1, .45]], [[-1, .3], [1, .3]], [[-.55, -.1], [-.42, -.22]], [[-.38, -.03], [-.25, -.15]], [[-.2, .02], [-.08, -.1]]] },
     { nombre: "cronometro", trazos: [arco(0, .12, .78, .78, 0, Math.PI * 2, 44), [[0, -.66], [0, -.86]], [[-.18, -.9], [.18, -.9]], [[.55, -.5], [.68, -.62]], [[0, .12], [.32, -.2]], [[0, .12], [0, -.45]]] }
   ];
-  // Variante "chicas": siluetas de mujeres entrenando, dibujadas como constelaciones.
-  function cabeza(cx, cy, r) { return arco(cx, cy, r, r * 1.1, 0, Math.PI * 2, 22); }
-  var CHICAS = [
-    { nombre: "sentadilla con barra", trazos: [
-      cabeza(.05, -.72, .12), [[-.05, -.8], [-.2, -.72], [-.24, -.58]],
-      [[.02, -.58], [-.08, -.25], [-.25, .1]], [[-.25, .1], [.15, .3], [.02, .75], [.22, .78]],
-      [[-.25, .1], [.05, .35], [-.1, .74], [.08, .78]],
-      [[-.55, -.52], [.6, -.52]], [[-.55, -.7], [-.55, -.34]], [[-.47, -.64], [-.47, -.4]], [[.6, -.7], [.6, -.34]], [[.52, -.64], [.52, -.4]],
-      [[0, -.52], [.18, -.36], [.32, -.52]]] },
-    { nombre: "corriendo", trazos: [
-      cabeza(.15, -.78, .12), [[.05, -.86], [-.12, -.82], [-.26, -.72]],
-      [[.1, -.63], [.03, -.3], [-.02, .05]], [[-.02, .05], [.3, .26], [.2, .62], [.36, .66]],
-      [[-.02, .05], [-.22, .34], [-.52, .52], [-.64, .44]],
-      [[.08, -.5], [.3, -.35], [.44, -.56]], [[.08, -.5], [-.16, -.3], [-.32, -.46]]] },
-    { nombre: "press con mancuernas", trazos: [
-      cabeza(0, -.56, .13), [[.1, -.67], [.24, -.74], [.3, -.6]],
-      [[-.22, -.37], [.22, -.37]], [[-.22, -.37], [-.13, -.05], [-.18, .16], [.18, .16], [.13, -.05], [.22, -.37]],
-      [[-.22, -.37], [-.46, -.45], [-.4, -.84]], [[.22, -.37], [.46, -.45], [.4, -.84]],
-      [[-.52, -.86], [-.28, -.86]], [[-.52, -.94], [-.52, -.78]], [[-.28, -.94], [-.28, -.78]],
-      [[.28, -.86], [.52, -.86]], [[.28, -.94], [.28, -.78]], [[.52, -.94], [.52, -.78]],
-      [[-.14, .16], [-.2, .5], [-.22, .86]], [[.14, .16], [.2, .5], [.22, .86]]] },
-    { nombre: "yoga", trazos: [
-      cabeza(0, -.6, .12), [[.1, -.68], [.22, -.62], [.24, -.48]],
-      [[-.2, -.42], [.2, -.42]], [[-.2, -.42], [-.12, -.08], [-.16, .15], [.16, .15], [.12, -.08], [.2, -.42]],
-      [[-.2, -.42], [-.32, -.72], [0, -.97], [.32, -.72], [.2, -.42]],
-      [[.12, .15], [.11, .5], [.1, .88]], [[-.14, .15], [-.46, .34], [.08, .44]]] },
-    { nombre: "saltando la soga", trazos: [
-      cabeza(0, -.6, .12), [[-.1, -.68], [-.24, -.64], [-.28, -.5]],
-      [[-.2, -.42], [.2, -.42]], [[-.2, -.42], [-.12, -.08], [-.16, .15], [.16, .15], [.12, -.08], [.2, -.42]],
-      [[-.2, -.42], [-.36, -.15], [-.38, .1]], [[.2, -.42], [.36, -.15], [.38, .1]],
-      arco(0, .1, .38, 1.05, Math.PI, Math.PI * 2, 30),
-      [[-.14, .15], [-.13, .5], [-.17, .78]], [[.14, .15], [.13, .5], [.17, .78]]] }
+  // Variante "probador": chicas con ropa de Kiki Calafate, perchas y la bolsa de la tienda.
+  function cuerpo(brazoDer, brazoIzq) {
+    var torsoYPiernas = [[.17, -.42], [.185, -.32], [.12, -.13], [.19, .08], [.175, .4], [.125, .62], [.13, .74], [.085, .92], [.13, .975], [.03, .975], [.04, .72], [.035, .42], [0, .18]];
+    var der = [[.045, -.68], [.05, -.61], [.2, -.57]].concat(brazoDer, torsoYPiernas);
+    var izqSrc = [[.045, -.68], [.05, -.61], [.2, -.57]].concat(brazoIzq || brazoDer, torsoYPiernas);
+    var izq = izqSrc.slice().reverse().map(function (p) { return [-p[0], p[1]]; });
+    return der.concat(izq.slice(1));
+  }
+  var BRAZO_SUELTO = [[.25, -.53], [.29, -.3], [.315, -.05], [.3, .05], [.265, .04], [.255, -.28], [.205, -.43]];
+  var BRAZO_CADERA = [[.27, -.5], [.37, -.3], [.27, -.14], [.17, -.1], [.18, -.15], [.27, -.18], [.3, -.3], [.21, -.44]];
+  function cabeza(cx, cy) { return arco(cx, cy, .1, .115, 0, Math.PI * 2, 24); }
+  var COLITA = [[.07, -.89], [.17, -.86], [.22, -.74], [.2, -.62]];
+  var FIGURAS = [
+    { nombre: "conjunto en el probador", trazos: [
+      // marco del espejo
+      [[-.62, 1], [-.62, -.62]].concat(arco(0, -.62, .62, .4, Math.PI, Math.PI * 2, 24), [[.62, -.62], [.62, 1]]),
+      cabeza(0, -.8), COLITA,
+      cuerpo(BRAZO_SUELTO),
+      [[-.155, -.22], [.155, -.22]], [[-.11, -.6], [-.13, -.42]], [[.11, -.6], [.13, -.42]], // top
+      [[-.13, -.08], [.13, -.08]] // cintura de la calza
+    ] },
+    { nombre: "calza en la percha", trazos: [
+      arco(0, -.86, .07, .07, Math.PI * .9, Math.PI * 2.3, 12), [[0, -.79], [-.5, -.5], [.5, -.5], [0, -.79]],
+      [[-.34, -.5], [-.36, -.38], [.36, -.38], [.34, -.5]],
+      [[-.36, -.38], [-.34, .2], [-.3, .95], [-.1, .95], [-.04, .1], [0, -.05], [.04, .1], [.1, .95], [.3, .95], [.34, .2], [.36, -.38]],
+      [[-.3, -.3], [.3, -.3]]
+    ] },
+    { nombre: "campera con mano en la cadera", trazos: [
+      cabeza(0, -.8), COLITA,
+      cuerpo(BRAZO_CADERA, BRAZO_SUELTO),
+      [[0, -.6], [0, .02]], [[-.06, -.64], [0, -.52], [.06, -.64]], // cierre y cuello
+      [[-.2, .02], [.2, .02]], [[-.14, -.3], [-.06, -.3]], [[.06, -.3], [.14, -.3]] // ruedo y bolsillos
+    ] },
+    { nombre: "bolsa Kiki", trazos: [
+      [[-.55, -.35], [.55, -.35], [.65, .95], [-.65, .95], [-.55, -.35]],
+      arco(-.2, -.35, .15, .22, Math.PI, Math.PI * 2, 12), arco(.2, -.35, .15, .22, Math.PI, Math.PI * 2, 12),
+      [[-.18, -.02], [-.18, .66]], [[.22, -.02], [-.12, .32], [.24, .66]], [[-.34, .8], [.34, .8]]
+    ] },
+    { nombre: "remera en la percha", trazos: [
+      arco(0, -.86, .07, .07, Math.PI * .9, Math.PI * 2.3, 12), [[0, -.79], [-.5, -.52], [.5, -.52], [0, -.79]],
+      [[-.12, -.52], [-.4, -.48], [-.72, -.22], [-.56, -.05], [-.42, -.2], [-.42, .75], [.42, .75], [.42, -.2], [.56, -.05], [.72, -.22], [.4, -.48], [.12, -.52]],
+      arco(0, -.52, .12, .1, 0, Math.PI, 10)
+    ] },
+    { nombre: "conjunto de frente", trazos: [
+      cabeza(0, -.8), COLITA,
+      cuerpo(BRAZO_CADERA),
+      [[-.155, -.22], [.155, -.22]], [[-.11, -.6], [-.13, -.42]], [[.11, -.6], [.13, -.42]],
+      [[-.13, -.08], [.13, -.08]], [[-.17, .4], [-.06, .4]], [[.06, .4], [.17, .4]]
+    ] }
   ];
   var VARIANTE = (scriptActual && scriptActual.dataset.variante) || "";
-  if (VARIANTE === "chicas") ICONOS = CHICAS;
+  if (VARIANTE === "probador") ICONOS = FIGURAS;
 
   // Reparte n puntos a lo largo de los trazos de un ícono, según su largo.
   function muestrear(icono, n) {
@@ -101,7 +118,7 @@
   // ---------- estado
   var W = 0, H = 0, DPR = 1;
   var zonas = [], libres = [], mouse = { x: -9999, y: -9999 };
-  var N_ICONO = VARIANTE === "chicas" ? 92 : 64;
+  var N_ICONO = VARIANTE === "probador" ? 130 : 64;
   var CICLO = 9000; // ms por ícono: juntarse, quedarse, dispersarse
 
   function armar() {
@@ -113,7 +130,7 @@
       : [{ x: W * .5, y: H * .2 }, { x: W * .5, y: H * .78 }];
     zonas = pos.map(function (p, zi) {
       return {
-        cx: p.x, cy: p.y, tam: tam, desfase: zi * CICLO * .5, idx: zi * 2,
+        cx: p.x, cy: p.y, tam: tam, desfase: zi * CICLO * .5, idx: zi * Math.floor(ICONOS.length / 2),
         parts: Array.from({ length: N_ICONO }, function () { return { x: rnd(0, W), y: rnd(0, H), vx: 0, vy: 0, ox: rnd(-1, 1), oy: rnd(-1, 1) }; })
       };
     });
@@ -136,7 +153,7 @@
   function actualizarZona(z, t) {
     var tt = (t + z.desfase) % CICLO;
     var vuelta = Math.floor((t + z.desfase) / CICLO);
-    var icono = ICONOS[(z.idx + vuelta * 2) % ICONOS.length];
+    var icono = ICONOS[(z.idx + vuelta) % ICONOS.length];
     if (z.icono !== icono) { z.icono = icono; z.destinos = muestrear(icono, N_ICONO); }
     // 0–35%: se juntan · 35–75%: quieto con un leve "respiro" · 75–100%: se dispersan
     var fase = tt / CICLO, fuerza;
@@ -164,7 +181,7 @@
       for (var i = 0; i < ps.length - 1; i++) {
         var a = ps[i], b = ps[i + 1];
         var d = Math.hypot(a.x - b.x, a.y - b.y);
-        if (d < z.tam * .45) linea(a.x, a.y, b.x, b.y, .75 * f, 1.4);
+        if (d < z.tam * (VARIANTE === "probador" ? .2 : .45)) linea(a.x, a.y, b.x, b.y, .75 * f, 1.4);
       }
     }
     // red interna (estilo constelación)
@@ -241,7 +258,7 @@
         }
       }
     });
-    dibujarECG(t);
+    if (VARIANTE !== "probador") dibujarECG(t);
   }
 
   var corriendo = false, ultimo = 0;

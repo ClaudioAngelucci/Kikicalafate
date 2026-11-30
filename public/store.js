@@ -83,10 +83,10 @@
       document.head.appendChild(l);
     }
     document.body.classList.toggle("degradado", d.degradado !== false);
-    if (d.fondoAnimado === "patagonia" || d.fondoAnimado === "fitness" || d.fondoAnimado === "chicas") {
+    if (d.fondoAnimado === "patagonia" || d.fondoAnimado === "fitness" || d.fondoAnimado === "probador") {
       var sc = document.createElement("script");
       sc.src = d.fondoAnimado === "patagonia" ? "/fondo-patagonia.js" : "/fondo-fitness.js";
-      if (d.fondoAnimado === "chicas") sc.dataset.variante = "chicas";
+      if (d.fondoAnimado === "probador") sc.dataset.variante = "probador";
       document.body.appendChild(sc);
     }
     if (d.fondoImagen) document.body.style.backgroundImage = (d.degradado !== false ? "linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,.6)), " : "") + 'url("' + encodeURI(d.fondoImagen) + '")';
