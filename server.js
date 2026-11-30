@@ -19,6 +19,7 @@ const SESSION_COOKIE = "kc_admin";
 const SESSION_DAYS = 30;
 const MAX_BODY = 15 * 1024 * 1024;
 const MAX_IMAGE = 8 * 1024 * 1024;
+const MAX_VIDEO = 15 * 1024 * 1024;
 
 const SALE_STATES = ["Pagado", "Preparando", "Despachado", "Entregado"];
 const ORDER_STATES = ["Pendiente", "Confirmado", "Pagado", "Preparando", "Despachado", "Entregado", "Cancelado", "Devuelto"];
@@ -122,8 +123,9 @@ const SCHEMAS = {
   banners: { titulo: "s", subtitulo: "s", imagen: "s", link: "s", desde: "d", hasta: "d", activo: "b", orden: "n" },
   benefits: { icono: "s", titulo: "s", texto: "s", accion: ["whatsapp", "link", "ninguna"], mensaje: "t", link: "s", activo: "b", orden: "n" },
   homeSections: {
-    tipo: ["beneficios", "banner", "categorias", "catalogo", "nuevos", "destacados", "ofertas", "texto", "faq"],
-    titulo: "s", bannerId: "s", ancho: ["completo", "mitad"], texto: "t", limite: "n", activo: "b", orden: "n"
+    tipo: ["beneficios", "banner", "categorias", "catalogo", "nuevos", "destacados", "ofertas", "texto", "faq", "video"],
+    titulo: "s", bannerId: "s", ancho: ["completo", "mitad"], texto: "t", limite: "n", activo: "b", orden: "n",
+    video: "s", videoCelular: "s", poster: "s", subtitulo: "s", botonTexto: "s", botonLink: "s", alto: "n", oscurecer: "n"
   },
   navLinks: { zona: ["menu", "footer", "legales"], etiqueta: "s", url: "s", activo: "b", orden: "n" },
   about: { titulo: "s", texto: "t", imagen: "s", activo: "b", orden: "n" },
@@ -435,26 +437,50 @@ function importCsv(text, user) {
 const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
-  ".gif": "image/gif", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8"
+  ".gif": "image/gif", ".mp4": "video/mp4", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8"
 };
 function send(res, status, body, headers) {
   res.writeHead(status, Object.assign({ "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin" }, headers || {}));
   res.end(body);
 }
 function json(res, status, obj) { send(res, status, JSON.stringify(obj), { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }); }
-function serveFile(res, file, cache) {
+function serveFile(res, file, cache, req) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) return send(res, 404, "No encontrado", { "Content-Type": "text/plain; charset=utf-8" });
     const ext = path.extname(file).toLowerCase();
-    const h = { "Content-Type": MIME[ext] || "application/octet-stream", "Content-Length": st.size, "Cache-Control": cache || "public, max-age=300" };
+    const h = { "Content-Type": MIME[ext] || "application/octet-stream", "Content-Length": st.size, "Cache-Control": cache || "public, max-age=300", "Accept-Ranges": "bytes" };
     if (ext === ".svg") h["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'";
+    // Pedidos por partes (los celulares, sobre todo iPhone, los usan para reproducir videos)
+    const m = req && /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ""));
+    if (m && (m[1] || m[2])) {
+      let start = m[1] ? parseInt(m[1], 10) : st.size - parseInt(m[2], 10);
+      let end = m[1] && m[2] ? parseInt(m[2], 10) : st.size - 1;
+      if (start < 0) start = 0;
+      if (start >= st.size || end < start) {
+        res.writeHead(416, { "Content-Range": "bytes */" + st.size }); return res.end();
+      }
+      end = Math.min(end, st.size - 1);
+      h["Content-Length"] = end - start + 1; h["Content-Range"] = `bytes ${start}-${end}/${st.size}`;
+      res.writeHead(206, Object.assign({ "X-Content-Type-Options": "nosniff" }, h));
+      if (req.method === "HEAD") return res.end();
+      return fs.createReadStream(file, { start, end }).pipe(res);
+    }
     res.writeHead(200, Object.assign({ "X-Content-Type-Options": "nosniff" }, h));
+    if (req && req.method === "HEAD") return res.end();
     fs.createReadStream(file).pipe(res);
   });
 }
 function safeJoin(base, rel) {
   const p = path.normalize(path.join(base, decodeURIComponent(rel)));
   return p.startsWith(base + path.sep) ? p : null;
+}
+function readRaw(req, limit) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on("data", (c) => { size += c.length; if (size > limit) { reject(new HttpError(413, "El video supera los " + Math.round(limit / 1048576) + " MB")); req.destroy(); } else chunks.push(c); });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
 }
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -587,8 +613,20 @@ async function adminApi(req, res, pathname) {
   if (!ses) throw new HttpError(401, "Tu sesión terminó. Volvé a ingresar.");
   const user = ses.user;
   // Las peticiones que cambian algo tienen que venir en JSON (evita envíos desde otros sitios).
-  if ((req.method === "POST" || req.method === "PUT") && !String(req.headers["content-type"] || "").includes("application/json"))
+  const ctype = String(req.headers["content-type"] || "");
+  const esVideo = pathname === "/api/admin/upload-video" && req.method === "POST" && ctype === "video/mp4";
+  if ((req.method === "POST" || req.method === "PUT") && !esVideo && !ctype.includes("application/json"))
     throw new HttpError(415, "Formato no soportado");
+
+  // --- subida de videos MP4 (llegan como archivo directo, no como texto)
+  if (esVideo) {
+    const buf = await readRaw(req, MAX_VIDEO);
+    if (buf.length < 1000 || buf.slice(4, 8).toString("latin1") !== "ftyp") throw new HttpError(400, "El archivo no es un video MP4 válido");
+    const name = Date.now().toString(36) + "-" + crypto.randomBytes(6).toString("hex") + ".mp4";
+    fs.writeFileSync(path.join(UPLOAD_DIR, name), buf);
+    audit(user, "Subió un video", name + " · " + (buf.length / 1048576).toFixed(1) + " MB"); saveDb();
+    return json(res, 201, { url: "/uploads/" + name, mb: +(buf.length / 1048576).toFixed(2) });
+  }
 
   if (pathname === "/api/auth/logout" && req.method === "POST") {
     db.sessions = db.sessions.filter((s) => s !== ses.session); saveDb();
@@ -869,7 +907,7 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname.startsWith("/uploads/")) {
       const f = safeJoin(UPLOAD_DIR, pathname.slice(9));
-      return f ? serveFile(res, f, "public, max-age=31536000, immutable") : send(res, 404, "No encontrado");
+      return f ? serveFile(res, f, "public, max-age=31536000, immutable", req) : send(res, 404, "No encontrado");
     }
     if (pathname === "/healthz") return send(res, 200, "ok");
 
@@ -891,7 +929,7 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname !== "/" && pathname !== "/index.html") {
       const f = safeJoin(PUBLIC_DIR, pathname.slice(1));
-      if (f && fs.existsSync(f) && fs.statSync(f).isFile()) return serveFile(res, f, pathname.startsWith("/img/") ? "public, max-age=86400" : "no-cache");
+      if (f && fs.existsSync(f) && fs.statSync(f).isFile()) return serveFile(res, f, pathname.startsWith("/img/") ? "public, max-age=86400" : "no-cache", req);
       if (/\.[a-z0-9]{2,5}$/i.test(pathname)) return send(res, 404, "No encontrado", { "Content-Type": "text/plain; charset=utf-8" });
     }
     // Cualquier otra ruta es una página de la tienda (se arma en el navegador).
