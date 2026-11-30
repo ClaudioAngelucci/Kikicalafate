@@ -83,9 +83,10 @@
       document.head.appendChild(l);
     }
     document.body.classList.toggle("degradado", d.degradado !== false);
-    if (d.fondoAnimado === "patagonia" || d.fondoAnimado === "fitness" || d.fondoAnimado === "probador") {
+    var archivosFondo = { patagonia: "/fondo-patagonia.js", glaciar: "/fondo-glaciar.js", fitness: "/fondo-fitness.js", probador: "/fondo-fitness.js" };
+    if (archivosFondo[d.fondoAnimado]) {
       var sc = document.createElement("script");
-      sc.src = d.fondoAnimado === "patagonia" ? "/fondo-patagonia.js" : "/fondo-fitness.js";
+      sc.src = archivosFondo[d.fondoAnimado];
       if (d.fondoAnimado === "probador") sc.dataset.variante = "probador";
       document.body.appendChild(sc);
     }
