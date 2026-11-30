@@ -83,7 +83,7 @@
       document.head.appendChild(l);
     }
     document.body.classList.toggle("degradado", d.degradado !== false);
-    var archivosFondo = { patagonia: "/fondo-patagonia.js", glaciar: "/fondo-glaciar.js", fitness: "/fondo-fitness.js", probador: "/fondo-fitness.js" };
+    var archivosFondo = { patagonia: "/fondo-patagonia.js", glaciar: "/fondo-glaciar.js", logo: "/fondo-logo.js", fitness: "/fondo-fitness.js", probador: "/fondo-fitness.js" };
     if (archivosFondo[d.fondoAnimado]) {
       var sc = document.createElement("script");
       sc.src = archivosFondo[d.fondoAnimado];
