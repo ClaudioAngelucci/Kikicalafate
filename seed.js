@@ -149,6 +149,7 @@ function seed(newId) {
     fuenteTexto: "Arial",
     degradado: true,
     fondoImagen: "",
+    fondoAnimado: "ninguno",
     radio: 16,
     anchoMaximo: 720,
     columnas: 2
