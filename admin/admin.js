@@ -1286,7 +1286,7 @@
 
   // ---------------------------------------------------------- Diseño
   const FUENTES = ["Arial", "Helvetica", "Georgia", "Verdana", "Trebuchet MS", "Inter", "Montserrat", "Poppins", "Roboto", "Open Sans", "Lato", "Oswald", "Bebas Neue", "Anton", "Archivo Black", "Playfair Display", "Raleway", "Nunito", "Rubik", "Space Grotesk", "Sora", "DM Sans", "Barlow", "Barlow Condensed", "Teko", "Russo One"];
-  const DISENO_ORIGINAL = { fondo: "#000000", superficie: "#0b0b0b", texto: "#ffffff", textoSecundario: "#b0b0b0", principal: "#d4af37", textoBoton: "#000000", crema: "#f4dec1", borde: "#2a2a2a", acento: "#001a4d", ofertas: "#e0493a", nuevo: "#2dff6b", whatsapp: "#25d366", fuenteTitulos: "Arial", fuenteTexto: "Arial", degradado: true, fondoImagen: "", radio: 16, anchoMaximo: 720, columnas: 2 };
+  const DISENO_ORIGINAL = { fondo: "#000000", superficie: "#0b0b0b", texto: "#ffffff", textoSecundario: "#b0b0b0", principal: "#d4af37", textoBoton: "#000000", crema: "#f4dec1", borde: "#2a2a2a", acento: "#001a4d", ofertas: "#e0493a", nuevo: "#2dff6b", whatsapp: "#25d366", fuenteTitulos: "Arial", fuenteTexto: "Arial", degradado: true, fondoImagen: "", fondoAnimado: "ninguno", radio: 16, anchoMaximo: 720, columnas: 2 };
   PAGES.diseno = async (c) => {
     const state = Object.assign({}, await api("GET", "/api/admin/design"));
     const loadFont = (f) => {
@@ -1341,6 +1341,7 @@
           { key: "fuenteTitulos", label: "Tipografía de títulos", suggest: FUENTES, live: true },
           { key: "fuenteTexto", label: "Tipografía de texto", suggest: FUENTES, live: true }]),
         grupo("Fondo", "Una foto detrás de toda la tienda. Se oscurece para que no compita con los productos.", [
+          { key: "fondoAnimado", label: "Fondo animado", type: "select", options: [["ninguno", "Ninguno"], ["patagonia", "Patagonia en movimiento (montañas y red de puntos)"]], full: true, help: "Cordillera tipo Fitz Roy dibujada con líneas doradas y puntos que se mueven con el viento. Usa los colores de la paleta. No se ve en esta vista previa: guardá y mirá la tienda." },
           { key: "fondoImagen", label: "Imagen de fondo (opcional)", type: "image" },
           { key: "degradado", label: "Usar el degradado de color en el fondo", type: "checkbox", full: true }]),
         grupo("Forma", null, [
