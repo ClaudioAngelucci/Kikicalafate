@@ -84,6 +84,7 @@
     }
     document.body.classList.toggle("degradado", d.degradado !== false);
     var archivosFondo = { patagonia: "/fondo-patagonia.js", glaciar: "/fondo-glaciar.js", logo: "/fondo-logo.js", fitness: "/fondo-fitness.js", probador: "/fondo-fitness.js" };
+    if (d.videoFondo || d.videoFondoCelular) { videoDeFondo(d); return; } // el video de fondo reemplaza a los fondos animados
     if (archivosFondo[d.fondoAnimado]) {
       var sc = document.createElement("script");
       sc.src = archivosFondo[d.fondoAnimado];
@@ -91,6 +92,37 @@
       document.body.appendChild(sc);
     }
     if (d.fondoImagen) document.body.style.backgroundImage = (d.degradado !== false ? "linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,.6)), " : "") + 'url("' + encodeURI(d.fondoImagen) + '")';
+  }
+
+  // Video de fondo: queda fijo detrás de toda la tienda, sin sonido y en bucle.
+  // Primero se ve la foto (carga al instante) y el video se descarga recién
+  // cuando la página terminó de cargar. Con ahorro de datos o "reducir
+  // movimiento" queda solo la foto. Se pausa si la pestaña no está a la vista.
+  function videoDeFondo(d) {
+    var celular = window.matchMedia("(max-width: 700px)").matches;
+    var src = (celular && d.videoFondoCelular) ? d.videoFondoCelular : (d.videoFondo || d.videoFondoCelular);
+    var osc = Math.min(90, Math.max(0, d.videoFondoOscurecer == null ? 55 : Number(d.videoFondoOscurecer))) / 100;
+    var cont = document.createElement("div");
+    cont.className = "video-fondo"; cont.setAttribute("aria-hidden", "true");
+    if (d.videoFondoPoster) cont.style.backgroundImage = 'url("' + encodeURI(safeUrl(d.videoFondoPoster)) + '")';
+    cont.innerHTML = '<video muted loop playsinline preload="none" disablepictureinpicture' + (d.videoFondoPoster ? ' poster="' + esc(safeUrl(d.videoFondoPoster)) + '"' : "") + '></video>' +
+      '<div class="video-fondo-capa" style="background:rgba(0,0,0,' + osc + ')"></div>';
+    document.body.prepend(cont);
+    var video = cont.querySelector("video");
+    video.muted = true;
+    var ahorro = navigator.connection && navigator.connection.saveData;
+    if (ahorro || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { video.remove(); return; }
+    video.addEventListener("playing", function () { cont.classList.add("reproduciendo"); });
+    function cargar() {
+      video.src = src; video.preload = "auto";
+      var p = video.play(); if (p && p.catch) p.catch(function () { /* queda la foto */ });
+    }
+    if (document.readyState === "complete") setTimeout(cargar, 200);
+    else window.addEventListener("load", function () { setTimeout(cargar, 200); }, { once: true });
+    document.addEventListener("visibilitychange", function () {
+      if (!video.src) return;
+      if (document.hidden) video.pause(); else video.play().catch(function () {});
+    });
   }
 
   // ------------------------------------------------------------ catálogo
