@@ -330,7 +330,14 @@
   function dibujarPie() {
     var redes = [["instagram", "Instagram"], ["facebook", "Facebook"], ["tiktok", "TikTok"]].filter(function (r) { return cfg[r[0]]; })
       .map(function (r) {
-        var v = cfg[r[0]], u = /^https?:/i.test(v) ? v : "https://www." + r[0] + ".com/" + v.replace(/^@/, "");
+        var v = String(cfg[r[0]]).trim(), u;
+        if (/^https?:/i.test(v)) u = v;
+        else if (/^(www\.)?[a-z]+\.com\//i.test(v)) u = "https://" + v; // pegaron el link sin https://
+        else {
+          var usuario = v.replace(/^@/, "").replace(/^\/+|\/+$/g, "");
+          // TikTok necesita la arroba en el link: tiktok.com/@usuario
+          u = "https://www." + r[0] + ".com/" + (r[0] === "tiktok" ? "@" : "") + usuario;
+        }
         return '<a href="' + esc(safeUrl(u)) + '" target="_blank" rel="noopener">' + r[1] + "</a>";
       }).join("");
     var enl = linksZona("footer"), leg = linksZona("legales");
