@@ -900,6 +900,13 @@ function isAdminHost(req) { return /^admin\./i.test(String(req.headers.host || "
 const server = http.createServer(async (req, res) => {
   let pathname;
   try { pathname = new URL(req.url, "http://x").pathname; } catch (e) { return send(res, 400, "Bad request"); }
+  // La dirección de Railway (*.up.railway.app) lleva siempre al dominio propio
+  const CANONICAL = (process.env.CANONICAL_URL || "https://www.kikicalafate.com").replace(/\/+$/, "");
+  if ((req.method === "GET" || req.method === "HEAD") && pathname !== "/healthz" &&
+      /\.up\.railway\.app(:\d+)?$/i.test(String(req.headers.host || ""))) {
+    res.writeHead(301, { Location: CANONICAL + req.url, "Cache-Control": "public, max-age=3600" });
+    return res.end();
+  }
   try {
     if (pathname.startsWith("/api/")) {
       if (pathname.startsWith("/api/admin/") || pathname.startsWith("/api/auth/")) return await adminApi(req, res, pathname);
