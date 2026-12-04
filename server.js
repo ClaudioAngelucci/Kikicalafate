@@ -8,6 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { seed, slugify } = require("./seed");
+const avisos = require("./avisos");
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(__dirname, "data");
@@ -557,6 +558,7 @@ async function publicApi(req, res, pathname) {
     db.orders.unshift(order);
     audit(null, "Pedido nuevo desde la tienda", order.numero + " · $" + order.total);
     saveDb();
+    avisos.pedidoNuevo(order);
     return json(res, 201, { numero: order.numero, items, subtotal, descuento, cupon, total: order.total });
   }
 
@@ -952,4 +954,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 loadDb();
+avisos.start(DATA_DIR);
 server.listen(PORT, () => console.log(`[kiki] Tienda en http://localhost:${PORT}  ·  Admin en http://localhost:${PORT}/admin  ·  Datos en ${DATA_DIR}`));

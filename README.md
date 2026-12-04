@@ -51,3 +51,18 @@ Poné en Railway `ADMIN_EMAIL`, `ADMIN_PASSWORD` (la nueva) y `ADMIN_RESET=1`, r
 ## Copia de seguridad
 
 Configuración → «Descargar copia de seguridad» baja un JSON con todo el contenido.
+
+## Avisos por WhatsApp
+
+La tienda puede avisarte por WhatsApp (con el servicio gratuito CallMeBot, solo para tu propio número)
+cada vez que entra un pedido y cada vez que llega un mail a la casilla de ventas.
+
+1. Agregá a tus contactos el número de CallMeBot que figura en https://www.callmebot.com/blog/free-api-whatsapp-messages/
+   y mandale por WhatsApp: `I allow callmebot to send me messages`. Te responde con tu clave (apikey).
+2. En Railway → servicio de la tienda → Variables, cargá:
+   - `CALLMEBOT_PHONE`: tu número con código de país, sin + (ej. 5492966123456)
+   - `CALLMEBOT_APIKEY`: la clave que te mandó el bot
+   - `MAIL_USER`: la casilla a vigilar (ej. ventas@kikicalafate.com)
+   - `MAIL_PASSWORD`: la contraseña de esa casilla
+   - opcionales: `MAIL_IMAP_HOST` (por defecto imap.hostinger.com), `MAIL_CHECK_MINUTES` (por defecto 3)
+3. Al reiniciar, la tienda te manda un WhatsApp de prueba. Los mails no se marcan como leídos.
