@@ -149,6 +149,11 @@
 
   // Variantes: cada fila de p.talles es una combinación de talle y/o color con su stock y precio.
   function conColor(p) { return (p.talles || []).some(function (t) { return t.color; }); }
+  // Colores que se muestran: solo los que tienen stock (si ninguno tiene, se muestran todos).
+  function coloresConStock(p, lista) {
+    var ok = lista.filter(function (c) { return (p.talles || []).some(function (t) { return t.color === c && t.disponible; }); });
+    return ok.length ? ok : lista;
+  }
   function varDe(p, talle, color) { return (p.talles || []).filter(function (t) { return t.nombre === (talle || "") && (t.color || "") === (color || ""); })[0] || null; }
   function precioLinea(l) { var p = productoById(l.productId); if (!p) return 0; var v = varDe(p, l.talle, l.color); return v && v.precio != null ? v.precio : p.precio; }
   function nombreVar(talle, color) { return [talle, color].filter(Boolean).join(" / "); }
@@ -179,7 +184,7 @@
       '<a class="nombre" href="/producto/' + esc(p.id) + '">' + esc(p.nombre) + "</a>" +
       '<div class="precio">' + precio(p.precio) + (enOferta(p) ? "<del>" + precio(p.precioAnterior) + "</del>" : "") + "</div>" +
       select +
-      (elegirEnFicha ? '<div class="colores-mini">' + unicos(tallesDisp.map(function (t) { return t.color; }), (S.colors || []).map(function (c) { return c.nombre; })).slice(0, 8).map(function (c) {
+      (elegirEnFicha ? '<div class="colores-mini">' + coloresConStock(p, unicos(tallesDisp.map(function (t) { return t.color; }), (S.colors || []).map(function (c) { return c.nombre; }))).slice(0, 8).map(function (c) {
         var hx = hexColor(c); return hx ? '<span title="' + esc(c) + '" style="background:' + hx + '"></span>' : ""; }).join("") + "</div>" : "") +
       '<button class="btn" type="button"' + (p.sinStock ? " disabled" : "") + ">" + esc(p.sinStock ? (cfg.textoSinStock || "Sin stock") : elegirEnFicha ? "Elegir color y talle" : (cfg.textoAgregar || "Agregar al pedido")) + "</button>";
     var btn = d.querySelector("button");
@@ -582,7 +587,7 @@
     var fotos = p.fotos && p.fotos.length ? p.fotos : [fotoDe(p)].filter(Boolean);
     var c = catById(p.categoriaId);
     var tals = unicos((p.talles || []).map(function (t) { return t.nombre; }), S.sizes || []);
-    var cols = unicos((p.talles || []).map(function (t) { return t.color; }), (S.colors || []).map(function (x) { return x.nombre; }));
+    var cols = coloresConStock(p, unicos((p.talles || []).map(function (t) { return t.color; }), (S.colors || []).map(function (x) { return x.nombre; })));
     var d = document.createElement("div");
     d.innerHTML = '<a class="volver" href="' + (c ? "/productos?categoria=" + encodeURIComponent(c.slug) : "/productos") + '">← ' + esc(c ? c.nombre : "Catálogo") + "</a>" +
       '<div class="detalle"><div class="galeria-principal">' + imgHtml(fotos[0], p.nombre) + "</div>" +
