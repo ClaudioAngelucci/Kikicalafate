@@ -327,7 +327,7 @@
       const conStock = !!state.controlStock;
       const commit = () => { state[f.key] = talles; };
       wrap.innerHTML = "";
-      if (!talles.length) wrap.append(h("div", { class: "help", style: "margin-bottom:6px" }, "Sin variantes (producto de talle y color únicos, como un suplemento). Agregá talles y colores abajo."));
+      if (!talles.length) wrap.append(h("div", { class: "help", style: "margin-bottom:6px" }, "Sin variantes (producto de talle y color únicos, como una gorra). Agregá talles y colores abajo."));
       else wrap.append(h("div", { class: "help" }, "Talle · Color · " + (conStock ? "Stock · " : "") + "Precio propio (vacío = el precio del producto)"));
       talles.forEach((t, i) => {
         const sel = (opts, val, on) => { const x = h("select", { class: "sel", onchange: () => on(x.value) }, [h("option", { value: "" }, "—")].concat(Array.from(new Set(opts.concat(val ? [val] : []))).map((o) => h("option", { value: o, selected: o === val }, o)))); return x; };

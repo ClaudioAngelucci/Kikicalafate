@@ -2,6 +2,7 @@
 // servidor (cuando todavía no existe la base de datos). Después todo se edita
 // desde el panel de administración.
 
+const MEDIAS_IMG = "https://images.unsplash.com/photo-1641482845569-70e2b54b18d9?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1080";
 function slugify(s) {
   return String(s || "")
     .normalize("NFD").replace(/[̀-ͯ]/g, "")
@@ -11,10 +12,10 @@ function slugify(s) {
 function seed(newId) {
   const now = new Date().toISOString();
 
-  const catNames = ["Calzas", "Conjuntos", "Remeras", "Camperas", "Gorras", "Suplementos"];
+  const catNames = ["Calzas", "Conjuntos", "Remeras", "Camperas", "Gorras", "Medias"];
   const categories = catNames.map((n, i) => ({
     id: newId(), nombre: n, slug: slugify(n), parentId: "",
-    imagen: "/img/" + slugify(n) + ".jpg", visible: true, destacada: true, orden: i + 1
+    imagen: n === "Medias" ? MEDIAS_IMG : "/img/" + slugify(n) + ".jpg", visible: true, destacada: true, orden: i + 1
   }));
   const catId = (n) => categories.find((c) => c.nombre === n).id;
 
@@ -37,8 +38,9 @@ function seed(newId) {
     ["GOR-001", "Gorras", "Gorra deportiva visera curva", 9000, "Único"],
     ["GOR-002", "Gorras", "Gorra trucker con red", 8500, "Único"],
     ["GOR-003", "Gorras", "Gorra running liviana", 9500, "Único"],
-    ["SUP-001", "Suplementos", "Creatina monohidrato 300 g", 25000, ""],
-    ["SUP-002", "Suplementos", "Proteína de suero vainilla 1 kg", 38000, ""]
+    ["MED-001", "Medias", "Medias deportivas caña media (pack x3)", 9000, "S, M, L"],
+    ["MED-002", "Medias", "Medias soquete invisibles (pack x3)", 7500, "S, M, L"],
+    ["MED-003", "Medias", "Medias de compresión para running", 14000, "S, M, L"]
   ];
   const products = raw.map((r, i) => ({
     id: newId(), codigo: r[0], nombre: r[2], descripcion: "", categoriaId: catId(r[1]),
@@ -90,7 +92,7 @@ function seed(newId) {
   ];
 
   const about = [
-    { id: newId(), titulo: "Somos Kiki Calafate", texto: "Ropa deportiva y suplementos para entrenar a tu ritmo, desde El Calafate. Escribí acá la historia de la tienda desde el panel de administración.", imagen: "/img/conjuntos.jpg", activo: true, orden: 1 }
+    { id: newId(), titulo: "Somos Kiki Calafate", texto: "Ropa deportiva para entrenar a tu ritmo, desde El Calafate. Escribí acá la historia de la tienda desde el panel de administración.", imagen: "/img/conjuntos.jpg", activo: true, orden: 1 }
   ];
 
   const faqs = [
@@ -115,14 +117,14 @@ function seed(newId) {
     tiktok: "",
     direccion: "El Calafate, Santa Cruz",
     horarios: "Atención con cita previa por WhatsApp",
-    lema: "Ropa deportiva y suplementos para entrenar a tu ritmo.",
+    lema: "Ropa deportiva para entrenar a tu ritmo.",
     copyright: "© 2026 KIKI CALAFATE",
     notaPie: "",
     logo: "/img/logo.png",
     logoPie: "/img/logo.png",
     favicon: "/img/logo.png",
     seoTitulo: "Kiki Calafate | Ropa deportiva",
-    seoDescripcion: "Ropa deportiva y suplementos en El Calafate. Pedí por WhatsApp.",
+    seoDescripcion: "Ropa deportiva en El Calafate: calzas, conjuntos, remeras, camperas, gorras y medias. Pedí por WhatsApp.",
     placeholderBuscador: "Buscar productos...",
     mostrarBuscador: true,
     textoAgregar: "Agregar al pedido",
