@@ -67,6 +67,7 @@ function loadDb() {
     db = seed(newId);
     console.log("[kiki] Base de datos nueva creada con los datos iniciales en " + DB_FILE);
   }
+  if (!Array.isArray(db.colors)) db.colors = seed(newId).colors; // colores para las variantes (agregado después)
   const base = seed(() => "x");
   for (const k of Object.keys(base)) if (db[k] === undefined) db[k] = base[k];
   db.settings = Object.assign({}, base.settings, db.settings);
@@ -121,6 +122,7 @@ const SCHEMAS = {
   },
   categories: { nombre: "s", slug: "s", parentId: "s", imagen: "s", visible: "b", destacada: "b", orden: "n" },
   sizes: { nombre: "s", orden: "n" },
+  colors: { nombre: "s", hex: "s", orden: "n" },
   banners: { titulo: "s", subtitulo: "s", imagen: "s", link: "s", desde: "d", hasta: "d", activo: "b", orden: "n" },
   benefits: { icono: "s", titulo: "s", texto: "s", accion: ["whatsapp", "link", "ninguna"], mensaje: "t", link: "s", activo: "b", orden: "n" },
   homeSections: {
@@ -138,7 +140,7 @@ const SCHEMAS = {
   }
 };
 const LABELS = {
-  products: "producto", categories: "categoría", sizes: "talle", banners: "banner", benefits: "beneficio",
+  products: "producto", categories: "categoría", sizes: "talle", colors: "color", banners: "banner", benefits: "beneficio",
   homeSections: "bloque de portada", navLinks: "enlace", about: "bloque de Nosotros", faqs: "pregunta frecuente",
   pages: "página", coupons: "cupón"
 };
@@ -176,10 +178,16 @@ function cleanValue(type, v) {
     case "b": return v === true || v === "true" || v === 1 || v === "1" || v === "on";
     case "d": { const s = String(v || "").trim(); if (!s) return ""; if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new HttpError(400, "Fecha no válida"); return s; }
     case "list": return Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean).slice(0, 30) : [];
-    case "talles":
+    case "talles": {
+      // Cada fila es una variante: talle y/o color, con su stock y (opcional) su propio precio.
       if (!Array.isArray(v)) return [];
-      return v.map((t) => ({ nombre: String((t && t.nombre) || "").trim().slice(0, 40), stock: Math.max(0, Math.floor(Number(t && t.stock) || 0)) }))
-        .filter((t) => t.nombre).slice(0, 40);
+      const seen = new Set();
+      return v.map((t) => {
+        const pr = t && t.precio !== "" && t.precio != null && Number.isFinite(Number(t.precio)) ? Math.max(0, Number(t.precio)) : null;
+        return { nombre: String((t && t.nombre) || "").trim().slice(0, 40), color: String((t && t.color) || "").trim().slice(0, 40),
+          stock: Math.max(0, Math.floor(Number(t && t.stock) || 0)), precio: pr };
+      }).filter((t) => (t.nombre || t.color) && !seen.has(t.nombre + "|" + t.color) && seen.add(t.nombre + "|" + t.color)).slice(0, 300);
+    }
     default: throw new Error("tipo desconocido " + type);
   }
 }
@@ -236,6 +244,11 @@ function finalize(col, item, isNew) {
     if (item.tipo === "porcentaje" && item.valor > 100) throw new HttpError(400, "El porcentaje no puede superar 100");
   }
   if (col === "sizes" && !item.nombre) throw new HttpError(400, "El talle necesita un nombre");
+  if (col === "colors") {
+    if (!item.nombre) throw new HttpError(400, "El color necesita un nombre");
+    if (item.hex && !/^#[0-9a-fA-F]{6}$/.test(item.hex)) throw new HttpError(400, "El color tiene que tener el formato #RRGGBB");
+    if (list.some((x) => x.id !== item.id && x.nombre.toLowerCase() === item.nombre.toLowerCase())) throw new HttpError(400, "Ese color ya existe");
+  }
   if (col === "faqs" && !item.pregunta) throw new HttpError(400, "Escribí la pregunta");
   if (col === "navLinks" && (!item.etiqueta || !item.url)) throw new HttpError(400, "El enlace necesita etiqueta y URL");
   if (col === "about" && !item.titulo && !item.texto && !item.imagen) throw new HttpError(400, "Cargá un título, un texto o una imagen");
@@ -249,15 +262,16 @@ function itemLabel(col, it) {
 function nextOrden(list) { return list.reduce((m, x) => Math.max(m, x.orden || 0), 0) + 1; }
 
 // ---------------------------------------------------------------- stock y pedidos
-function findStockSlot(p, talle) {
-  if (p.talles && p.talles.length) return p.talles.find((t) => t.nombre === talle) || null;
-  return p; // sin talles: stock general del producto
+function findStockSlot(p, talle, color) {
+  if (p.talles && p.talles.length) return p.talles.find((t) => t.nombre === (talle || "") && (t.color || "") === (color || "")) || null;
+  return p; // sin variantes: stock general del producto
 }
+const variantLabel = (talle, color) => [talle, color].filter(Boolean).join(" / ");
 function applyStock(order, sign) {
   for (const it of order.items) {
     const p = db.products.find((x) => x.id === it.productId);
     if (!p || !p.controlStock) continue;
-    const slot = findStockSlot(p, it.talle);
+    const slot = findStockSlot(p, it.talle, it.color);
     if (slot) slot.stock = Math.max(0, (slot.stock || 0) + sign * it.cantidad);
   }
 }
@@ -291,17 +305,23 @@ function buildItems(rawItems, checkStock) {
     if (!p) throw new HttpError(400, "Un producto del pedido ya no existe");
     const cantidad = Math.floor(Number(r.cantidad) || 0);
     if (cantidad < 1 || cantidad > 99) throw new HttpError(400, "Cantidad no válida");
-    let talle = String(r.talle || "");
+    let talle = String(r.talle || ""), color = String(r.color || "");
+    let slot = null;
     if (p.talles && p.talles.length) {
-      if (!p.talles.some((t) => t.nombre === talle)) throw new HttpError(400, "Elegí un talle para " + p.nombre);
-    } else talle = "";
+      slot = findStockSlot(p, talle, color);
+      if (!slot) {
+        const pide = [p.talles.some((t) => t.nombre) ? "talle" : "", p.talles.some((t) => t.color) ? "color" : ""].filter(Boolean).join(" y ");
+        throw new HttpError(400, "Elegí " + pide + " para " + p.nombre);
+      }
+    } else { talle = ""; color = ""; }
     if (checkStock && p.controlStock) {
-      const slot = findStockSlot(p, talle);
-      const yaPedido = items.filter((i) => i.productId === p.id && i.talle === talle).reduce((s, i) => s + i.cantidad, 0);
-      if (!slot || slot.stock < cantidad + yaPedido) throw new HttpError(400, "No hay stock suficiente de " + p.nombre + (talle ? " talle " + talle : ""));
+      const s2 = slot || p;
+      const yaPedido = items.filter((i) => i.productId === p.id && i.talle === talle && i.color === color).reduce((s, i) => s + i.cantidad, 0);
+      if (s2.stock < cantidad + yaPedido) throw new HttpError(400, "No hay stock suficiente de " + p.nombre + (talle || color ? " (" + variantLabel(talle, color) + ")" : ""));
     }
-    const precio = r.precio != null && !checkStock ? Math.max(0, Number(r.precio) || 0) : p.precio;
-    items.push({ productId: p.id, codigo: p.codigo, nombre: p.nombre, talle, cantidad, precio });
+    const base = slot && slot.precio != null ? slot.precio : p.precio;
+    const precio = r.precio != null && !checkStock ? Math.max(0, Number(r.precio) || 0) : base;
+    items.push({ productId: p.id, codigo: p.codigo, nombre: p.nombre, talle, color, cantidad, precio });
   }
   return items;
 }
@@ -326,7 +346,8 @@ function publicSite() {
     design: db.design,
     categories: cats.filter((c) => !hidden.has(c.id)).map(({ id, nombre, slug, parentId, imagen, destacada }) => ({ id, nombre, slug, parentId, imagen, destacada })),
     products: db.products.filter((p) => p.publicado).sort(byOrden).map((p) => {
-      const talles = (p.talles || []).map((t) => ({ nombre: t.nombre, disponible: !p.controlStock || t.stock > 0 }));
+      const talles = (p.talles || []).map((t) => ({ nombre: t.nombre, color: t.color || "", precio: t.precio != null ? t.precio : p.precio,
+        disponible: !p.controlStock || t.stock > 0, stock: p.controlStock ? t.stock : null }));
       const sinStock = p.controlStock && (talles.length ? !talles.some((t) => t.disponible) : !(p.stock > 0));
       return {
         id: p.id, codigo: p.codigo, nombre: p.nombre, descripcion: p.descripcion, categoriaId: p.categoriaId,
@@ -341,7 +362,9 @@ function publicSite() {
     about: db.about.filter((a) => a.activo).sort(byOrden),
     faqs: db.faqs.filter((f) => f.activo).sort(byOrden),
     pages: db.pages.filter((p) => p.activo).map(({ titulo, slug, contenido }) => ({ titulo, slug, contenido })),
-    hayCupones: db.settings.permitirCupones && db.coupons.some((c) => c.activo)
+    hayCupones: db.settings.permitirCupones && db.coupons.some((c) => c.activo),
+    sizes: db.sizes.slice().sort(byOrden).map((x) => x.nombre),
+    colors: db.colors.slice().sort(byOrden).map(({ nombre, hex }) => ({ nombre, hex }))
   };
 }
 function escHtml(s) {
@@ -387,7 +410,7 @@ function productsCsv() {
     const cat = db.categories.find((c) => c.id === p.categoriaId);
     lines.push([
       p.codigo, p.nombre, cat ? cat.nombre : "", p.precio, p.precioAnterior == null ? "" : p.precioAnterior,
-      (p.talles || []).map((t) => t.nombre + ":" + t.stock).join(" | "), p.controlStock ? "si" : "no", p.stock || 0,
+      (p.talles || []).map((t) => (t.color ? t.nombre + "/" + t.color : t.nombre) + ":" + t.stock + (t.precio != null ? ":" + t.precio : "")).join(" | "), p.controlStock ? "si" : "no", p.stock || 0,
       p.publicado ? "si" : "no", p.destacado ? "si" : "no", p.nuevo ? "si" : "no", p.descripcion
     ].map(csvCell).join(";"));
   }
@@ -420,7 +443,10 @@ function importCsv(text, user) {
         p.categoriaId = c.id;
       }
       const tl = get("talles");
-      if (tl !== undefined) p.talles = tl ? tl.split(/[|,]/).map((s) => { const [a, b] = s.split(":"); return { nombre: (a || "").trim(), stock: Math.max(0, parseInt(b, 10) || 0) }; }).filter((t) => t.nombre) : [];
+      if (tl !== undefined) p.talles = tl ? cleanValue("talles", tl.split(/[|,]/).map((s) => {
+        const [a, b, c] = s.split(":"); const [talle, color] = (a || "").split("/");
+        return { nombre: (talle || "").trim(), color: (color || "").trim(), stock: Math.max(0, parseInt(b, 10) || 0), precio: c && c.trim() !== "" ? num(c) : null };
+      })) : [];
       if (get("controlstock") !== undefined) p.controlStock = yes(get("controlstock"));
       if (get("stock") !== undefined) p.stock = Math.max(0, parseInt(get("stock"), 10) || 0);
       if (get("publicado") !== undefined) p.publicado = yes(get("publicado"));

@@ -256,3 +256,13 @@ footer .copy { margin-top: 18px; color: var(--dorado); font-size: 13px; white-sp
   opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 20; max-width: 90vw; text-align: center;
 }
 #aviso.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ---------- variantes de color y talle */
+.colores-botones { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 16px; }
+.colores-botones button { min-width: 38px; height: 38px; padding: 0 12px; border-radius: 999px; border: 2px solid var(--borde); background: transparent; color: var(--texto); cursor: pointer; font-size: 14px; }
+.colores-botones button.swatch { width: 38px; padding: 0; }
+.colores-botones button.activo { outline: 3px solid var(--dorado); outline-offset: 2px; }
+.colores-botones button.agotado, .talles-botones button.agotado { opacity: .35; }
+.stock-detalle { font-size: 14px; opacity: .8; margin: -6px 0 12px; min-height: 1em; }
+.colores-mini { display: flex; gap: 4px; margin: 2px 0 8px; }
+.colores-mini span { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--borde); display: inline-block; }

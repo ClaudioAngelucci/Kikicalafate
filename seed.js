@@ -48,6 +48,10 @@ function seed(newId) {
     orden: i + 1, creado: now
   }));
 
+  const colors = [["Negro", "#000000"], ["Blanco", "#ffffff"], ["Gris", "#8a8a8a"], ["Gris melange", "#b5b5b5"], ["Azul marino", "#0b1f4b"],
+    ["Azul", "#1e4fd8"], ["Celeste", "#87ceeb"], ["Bordó", "#6d0f1e"], ["Rojo", "#d71920"], ["Rosa", "#f49ac2"], ["Fucsia", "#e6007e"],
+    ["Lila", "#c8a2c8"], ["Violeta", "#7f3fbf"], ["Verde militar", "#4b5320"], ["Verde", "#1f9d3a"], ["Verde agua", "#7fdcc4"],
+    ["Beige", "#d9c5a0"], ["Marrón", "#6b4423"], ["Amarillo", "#ffd400"], ["Naranja", "#ff7a00"]].map(([n, hx], i) => ({ id: newId(), nombre: n, hex: hx, orden: i + 1 }));
   const sizes = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "Único"].map((n, i) => ({ id: newId(), nombre: n, orden: i + 1 }));
 
   const banners = [
@@ -161,7 +165,7 @@ function seed(newId) {
 
   return {
     version: 1,
-    settings, design, categories, products, sizes, banners, benefits, homeSections,
+    settings, design, categories, products, sizes, colors, banners, benefits, homeSections,
     navLinks, about, faqs, pages, coupons: [], orders: [], retractions: [],
     users: [], sessions: [], audit: [], counters: { order: 0, retraction: 0 }
   };

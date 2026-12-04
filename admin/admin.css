@@ -272,3 +272,5 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
 .kv { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: 13px; }
 .kv .k { color: var(--muted); }
 .cargando { color: var(--muted); padding: 30px 0; }
+.talles-editor .fila select.sel { width: 130px; flex: none; }
+.agregar-variantes .chips select { width: auto; }

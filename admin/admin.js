@@ -318,28 +318,42 @@
     return wrap;
   }
 
+  // Variantes del producto: cada fila es talle y/o color, con su stock y (opcional) su propio precio.
   function tallesControl(f, state, set) {
     const wrap = h("div", { class: "talles-editor" });
+    const SZ = (f.sizes || []).map((x) => x.nombre), CL = (f.colors || []).map((x) => x.nombre);
     const draw = () => {
-      const talles = (state[f.key] || []).map((t) => Object.assign({}, t));
+      const talles = (state[f.key] || []).map((t) => Object.assign({ color: "", precio: null }, t));
       const conStock = !!state.controlStock;
+      const commit = () => { state[f.key] = talles; };
       wrap.innerHTML = "";
-      if (!talles.length) wrap.append(h("div", { class: "help", style: "margin-bottom:6px" }, "Sin talles (producto de talle único o sin talle, como un suplemento)."));
-      else if (conStock) wrap.append(h("div", { class: "help" }, "Talle · unidades en stock"));
+      if (!talles.length) wrap.append(h("div", { class: "help", style: "margin-bottom:6px" }, "Sin variantes (producto de talle y color únicos, como un suplemento). Agregá talles y colores abajo."));
+      else wrap.append(h("div", { class: "help" }, "Talle · Color · " + (conStock ? "Stock · " : "") + "Precio propio (vacío = el precio del producto)"));
       talles.forEach((t, i) => {
-        const nom = h("input", { type: "text", class: "nombre", value: t.nombre, oninput: () => { talles[i].nombre = nom.value; state[f.key] = talles; } });
-        const stk = h("input", { type: "number", class: "stock", min: 0, step: 1, value: t.stock || 0, oninput: () => { talles[i].stock = Math.max(0, parseInt(stk.value, 10) || 0); state[f.key] = talles; } });
-        wrap.append(h("div", { class: "fila" }, nom, conStock ? stk : null,
+        const sel = (opts, val, on) => { const x = h("select", { class: "sel", onchange: () => on(x.value) }, [h("option", { value: "" }, "—")].concat(Array.from(new Set(opts.concat(val ? [val] : []))).map((o) => h("option", { value: o, selected: o === val }, o)))); return x; };
+        const nom = sel(SZ, t.nombre, (v) => { talles[i].nombre = v; commit(); });
+        const col = sel(CL, t.color, (v) => { talles[i].color = v; commit(); });
+        const stk = h("input", { type: "number", class: "stock", min: 0, step: 1, value: t.stock || 0, oninput: () => { talles[i].stock = Math.max(0, parseInt(stk.value, 10) || 0); commit(); } });
+        const pre = h("input", { type: "number", class: "stock", min: 0, step: "any", placeholder: "$", value: t.precio == null ? "" : t.precio, oninput: () => { talles[i].precio = pre.value === "" ? null : Number(pre.value); commit(); } });
+        wrap.append(h("div", { class: "fila" }, nom, col, conStock ? stk : null, pre,
           h("button", { type: "button", class: "flecha", disabled: i === 0, title: "Subir", onclick: () => { talles.splice(i - 1, 0, talles.splice(i, 1)[0]); set(talles); draw(); } }, "↑"),
           h("button", { type: "button", class: "flecha", disabled: i === talles.length - 1, title: "Bajar", onclick: () => { talles.splice(i + 1, 0, talles.splice(i, 1)[0]); set(talles); draw(); } }, "↓"),
           h("button", { type: "button", class: "link rojo", onclick: () => { talles.splice(i, 1); set(talles); draw(); } }, "Quitar")));
       });
-      const disponibles = (f.sizes || []).filter((s) => !talles.some((t) => t.nombre === s.nombre));
-      const chips = h("div", { class: "chips" },
-        disponibles.map((s) => h("button", { type: "button", class: "chip", onclick: () => { talles.push({ nombre: s.nombre, stock: 0 }); set(talles); draw(); } }, "+ " + s.nombre)),
-        h("button", { type: "button", class: "chip", onclick: () => { talles.push({ nombre: "", stock: 0 }); set(talles); draw(); setTimeout(() => { const ins = wrap.querySelectorAll("input.nombre"); ins[ins.length - 1].focus(); }, 0); } }, "+ Otro"));
-      if (disponibles.length > 1) chips.append(h("button", { type: "button", class: "chip", onclick: () => { disponibles.forEach((s) => talles.push({ nombre: s.nombre, stock: 0 })); set(talles); draw(); } }, "+ Todos"));
-      wrap.append(chips);
+      // Agregar rápido: un color con varios talles de una vez.
+      const aC = h("select", null, [h("option", { value: "" }, "Sin color")].concat(CL.map((c) => h("option", { value: c }, c))));
+      const checks = SZ.map((t) => { const cb = h("input", { type: "checkbox", value: t }); return { t, cb, el: h("label", { class: "chip", style: "display:inline-flex;gap:4px;align-items:center" }, cb, t) }; });
+      const todos = h("button", { type: "button", class: "chip", onclick: () => { const all = !checks.every((x) => x.cb.checked); checks.forEach((x) => { x.cb.checked = all; }); } }, "Todos");
+      const add = h("button", { type: "button", class: "btn outline sm", onclick: () => {
+        const ts = checks.filter((x) => x.cb.checked).map((x) => x.t);
+        const lista = ts.length ? ts : [""];
+        if (!ts.length && !aC.value) return toast("Elegí al menos un talle o un color", true);
+        let n = 0;
+        lista.forEach((t) => { if (!talles.some((x) => x.nombre === t && x.color === aC.value)) { talles.push({ nombre: t, color: aC.value, stock: 0, precio: null }); n++; } });
+        set(talles); draw(); toast(n ? n + " variante(s) agregada(s)" : "Ya estaban cargadas");
+      } }, "Agregar");
+      wrap.append(h("div", { class: "agregar-variantes" }, h("div", { class: "help", style: "margin:10px 0 4px" }, "Agregar variantes: elegí un color y marcá los talles"),
+        h("div", { class: "chips" }, aC, checks.map((x) => x.el), todos, add)));
     };
     let lastStock = !!state.controlStock;
     wrap.refresh = (st) => { if (!!st.controlStock !== lastStock) { lastStock = !!st.controlStock; draw(); } };
@@ -514,7 +528,7 @@
 
   const NAV = [
     ["Tienda", [["dashboard", "Dashboard"], ["pedidos", "Pedidos"], ["calendario", "Calendario"], ["arrepentimientos", "Arrepentimientos"], ["cupones", "Cupones"]]],
-    ["Catálogo", [["productos", "Productos"], ["categorias", "Categorías"], ["talles", "Talles"]]],
+    ["Catálogo", [["productos", "Productos"], ["stock", "Stock"], ["categorias", "Categorías"], ["talles", "Talles"], ["colores", "Colores"]]],
     ["Contenido", [["banners", "Banners"], ["portada", "Página principal"], ["beneficios", "Beneficios"], ["navegacion", "Navegación"], ["nosotros", "Nosotros"], ["preguntas", "Preguntas frecuentes"], ["paginas", "Páginas"]]],
     ["Configuración", [["diseno", "Diseño"], ["configuracion", "Configuración"], ["usuarios", "Usuarios"], ["bitacora", "Bitácora"]], true]
   ];
@@ -659,7 +673,7 @@
         h("div", { class: "field" }, h("label", { class: "lbl" }, "Cliente"), nombre),
         h("div", { class: "field" }, h("label", { class: "lbl" }, "Teléfono"), tel)),
       tabla(["Producto", "Talle", { label: "Cant.", cls: "num" }, { label: "Precio", cls: "num" }, { label: "Subtotal", cls: "num" }],
-        o.items.map((i) => h("tr", null, h("td", null, i.nombre, i.codigo ? h("span", { class: "peq" }, i.codigo) : null), h("td", null, i.talle || "—"),
+        o.items.map((i) => h("tr", null, h("td", null, i.nombre, i.codigo ? h("span", { class: "peq" }, i.codigo) : null), h("td", null, [i.talle, i.color].filter(Boolean).join(" / ") || "—"),
           h("td", { class: "num" }, i.cantidad), h("td", { class: "num" }, money(i.precio)), h("td", { class: "num" }, money(i.precio * i.cantidad))))
         .concat(o.descuento ? [h("tr", null, h("td", { colspan: 4, class: "num" }, "Descuento"), h("td", { class: "num" }, "−" + money(o.descuento)))] : [])
         .concat([h("tr", null, h("td", { colspan: 4, class: "num b" }, "Total"), h("td", { class: "num b" }, money(o.total)))])),
@@ -703,9 +717,9 @@
       cont.innerHTML = "";
       lineas.forEach((l, i) => {
         const p = products.find((x) => x.id === l.productId);
-        const prodSel = h("select", { onchange: () => { l.productId = prodSel.value; const np = products.find((x) => x.id === l.productId); l.precio = np.precio; l.talle = np.talles.length ? np.talles[0].nombre : ""; draw(); } },
+        const prodSel = h("select", { onchange: () => { l.productId = prodSel.value; const np = products.find((x) => x.id === l.productId); l.precio = np.precio; l.talle = np.talles.length ? np.talles[0].nombre : ""; l.color = np.talles.length ? (np.talles[0].color || "") : ""; l.precio = np.talles.length && np.talles[0].precio != null ? np.talles[0].precio : np.precio; draw(); } },
           products.map((x) => h("option", { value: x.id, selected: x.id === l.productId }, x.nombre + (x.codigo ? " (" + x.codigo + ")" : ""))));
-        const talleSel = p && p.talles.length ? h("select", { onchange: () => { l.talle = talleSel.value; } }, p.talles.map((t) => h("option", { value: t.nombre, selected: t.nombre === l.talle }, t.nombre + (p.controlStock ? " · " + t.stock + " en stock" : "")))) : h("span", { class: "help" }, "Sin talle");
+        const talleSel = p && p.talles.length ? h("select", { onchange: () => { const t = p.talles[Number(talleSel.value)]; l.talle = t.nombre; l.color = t.color || ""; if (t.precio != null) l.precio = t.precio; draw(); } }, p.talles.map((t, k) => h("option", { value: k, selected: t.nombre === l.talle && (t.color || "") === (l.color || "") }, ([t.nombre, t.color].filter(Boolean).join(" / ")) + (p.controlStock ? " · " + t.stock + " en stock" : "")))) : h("span", { class: "help" }, "Sin variantes");
         const cant = h("input", { type: "number", min: 1, value: l.cantidad, oninput: () => { l.cantidad = Number(cant.value) || 1; calc(); } });
         const pre = h("input", { type: "number", min: 0, value: l.precio, oninput: () => { l.precio = Number(pre.value) || 0; calc(); } });
         cont.append(h("div", { class: "form-row", style: "margin-bottom:8px" },
@@ -720,7 +734,7 @@
     const agregarLinea = () => {
       if (!products.length) return toast("Primero cargá productos", true);
       const p = products[0];
-      lineas.push({ productId: p.id, talle: p.talles.length ? p.talles[0].nombre : "", cantidad: 1, precio: p.precio }); draw();
+      lineas.push({ productId: p.id, talle: p.talles.length ? p.talles[0].nombre : "", color: p.talles.length ? (p.talles[0].color || "") : "", cantidad: 1, precio: p.talles.length && p.talles[0].precio != null ? p.talles[0].precio : p.precio }); draw();
     };
     agregarLinea();
     const form = buildForm([
@@ -839,7 +853,7 @@
         l.forEach((o) => panel.append(h("div", { class: "venta" },
           h("div", { style: "display:flex;justify-content:space-between;gap:8px" }, h("button", { class: "link", style: "padding:0", onclick: () => verPedido(o.id, () => go("calendario", true)) }, o.numero), h("strong", null, money(o.total))),
           h("div", { class: "linea" }, o.cliente.nombre || (o.origen === "presencial" ? "Venta presencial" : "")),
-          o.items.map((i) => h("div", { class: "linea" }, i.cantidad + " × " + i.nombre + (i.talle ? " (" + i.talle + ")" : ""))))));
+          o.items.map((i) => h("div", { class: "linea" }, i.cantidad + " × " + i.nombre + (i.talle || i.color ? " (" + [i.talle, i.color].filter(Boolean).join(" / ") + ")" : ""))))));
         if (l.length) panel.append(h("div", { class: "venta b" }, "Total del día: " + money(l.reduce((n, o) => n + o.total, 0))));
       }
       body.append(h("div", { class: "cal-layout" }, h("div", { class: "cal" }, grid), panel));
@@ -919,11 +933,11 @@
 
   // ---------------------------------------------------------- Productos
   PAGES.productos = async (c) => {
-    let cats = [], sizes = [], products = [];
+    let cats = [], sizes = [], colors = [], products = [];
     const st = { q: "", cat: "", estado: "" };
     const load = async () => {
-      [products, cats, sizes] = await Promise.all([api("GET", "/api/admin/products"), api("GET", "/api/admin/categories"), api("GET", "/api/admin/sizes")]);
-      sizes.sort(byOrden);
+      [products, cats, sizes, colors] = await Promise.all([api("GET", "/api/admin/products"), api("GET", "/api/admin/categories"), api("GET", "/api/admin/sizes"), api("GET", "/api/admin/colors")]);
+      sizes.sort(byOrden); colors.sort(byOrden);
       draw();
     };
     const fields = () => [
@@ -935,7 +949,7 @@
       { key: "fotos", label: "Fotos (la primera es la principal)", type: "images", full: true, help: "Si no cargás fotos, se muestra la imagen de la categoría." },
       { key: "descripcion", label: "Descripción", type: "textarea", full: true, rows: 4 },
       { key: "controlStock", label: "Controlar stock (descuenta al vender y avisa \"Sin stock\")", type: "checkbox", full: true },
-      { key: "talles", label: "Talles", type: "talles", full: true, sizes },
+      { key: "talles", label: "Talles y colores", type: "talles", full: true, sizes, colors },
       { key: "stock", label: "Stock (unidades)", type: "number", min: 0, show: (v) => v.controlStock && !(v.talles && v.talles.length) },
       { key: "publicado", label: "Publicado en la tienda", type: "checkbox", auto: true },
       { key: "destacado", label: "Destacado", type: "checkbox", auto: true },
@@ -957,7 +971,7 @@
           { key: "precio", label: "Precio", type: "money", min: 0 },
           { key: "precioAnterior", label: "Precio anterior (opcional)", type: "money", nullable: true, min: 0 },
           { key: "controlStock", label: "Controlar stock", type: "checkbox", full: true },
-          { key: "talles", label: "Talles y stock", type: "talles", full: true, sizes },
+          { key: "talles", label: "Talles, colores y stock", type: "talles", full: true, sizes, colors },
           { key: "stock", label: "Stock (unidades)", type: "number", min: 0, show: (x) => x.controlStock && !(x.talles && x.talles.length) }
         ],
         values: v,
@@ -990,7 +1004,7 @@
       const m = modal({
         title: "Importar productos (CSV)",
         body: [h("p", { class: "desc" }, "Usá el archivo que baja «Exportar CSV» como plantilla: abrilo en Excel, editá o agregá filas y guardalo como CSV. Los productos con el mismo código se actualizan; los demás se crean."),
-          h("p", { class: "desc" }, "Columna talles: «S:3 | M:5 | L:0» (talle:stock). Columnas sí/no: si o no."), input, res],
+          h("p", { class: "desc" }, "Columna talles: «S/Negro:3 | M/Negro:5 | L/Gris:0» (talle/color:stock, y opcional :precio). Sin color: «S:3». Columnas sí/no: si o no."), input, res],
         foot: [h("button", { class: "btn outline", type: "button", onclick: () => m.close() }, "Cerrar")]
       });
       input.onchange = async () => {
@@ -1051,7 +1065,7 @@
           h("td", null, catPath(cats, p.categoriaId) || "—"),
           h("td", { class: "b" }, money(p.precio), p.precioAnterior > p.precio ? h("span", { class: "peq", style: "text-decoration:line-through" }, money(p.precioAnterior)) : null),
           h("td", { class: p.controlStock && s === 0 ? "rojo b" : "b" }, p.controlStock ? s : h("span", { class: "peq", title: "Sin control de stock" }, "—"),
-            p.controlStock && p.talles.length ? h("span", { class: "peq" }, p.talles.map((x) => x.nombre + ":" + x.stock).join(" ")) : null),
+            p.controlStock && p.talles.length ? h("span", { class: "peq" }, p.talles.map((x) => [x.nombre, x.color].filter(Boolean).join("/") + ":" + x.stock).join(" ")) : null),
           h("td", null, p.publicado ? pill("Publicado", "verde") : pill("Oculto"), p.destacado ? [" ", pill("Destacado", "dorado")] : null, p.nuevo ? [" ", pill("Nuevo", "azul")] : null),
           h("td", { class: "acciones" },
             !filtrando ? [h("button", { class: "flecha", title: "Subir en el catálogo", disabled: i === 0, onclick: () => mover(p, -1) }, "↑"),
@@ -1065,6 +1079,97 @@
             } }, "Eliminar")));
       }), products.length ? "No hay productos con ese filtro." : "Todavía no hay productos."));
       if (!filtrando && list.length > 1) lista.append(h("p", { class: "desc", style: "margin-top:8px" }, "Las flechas ↑ ↓ cambian el orden en que aparecen en la tienda."));
+    }
+    await load();
+  };
+
+
+  // ---------------------------------------------------------- Colores
+  PAGES.colores = async (c) => {
+    c.append(pageHead("Colores", "La lista de colores para las variantes de los productos. En la tienda se muestran como cuadraditos con este color y en este orden."));
+    const box = h("div"); c.append(box);
+    await crud(box, {
+      col: "colors", inlineAdd: true, addLabel: "Agregar color", sortable: true, label: (x) => x.nombre,
+      fields: () => [{ key: "nombre", label: "Color", placeholder: "Ej.: Negro, Gris melange" }, { key: "hex", label: "Código de color (#RRGGBB)", placeholder: "#000000" }],
+      columns: [{ label: "", cell: (x) => h("span", { style: "display:inline-block;width:22px;height:22px;border-radius:50%;border:1px solid #555;background:" + (x.hex || "transparent") }) },
+        { label: "Color", cell: (x) => h("span", { class: "b" }, x.nombre) }, { label: "Código", cell: (x) => h("span", { class: "peq" }, x.hex || "—") }]
+    });
+  };
+
+  // ---------------------------------------------------------- Stock (todas las variantes juntas)
+  PAGES.stock = async (c) => {
+    c.append(pageHead("Stock", "Todas las prendas con sus colores y talles en una sola tabla. Filtrá por color o talle, cambiá las cantidades y tocá «Guardar cambios»."));
+    let products = [], sizes = [], colors = [];
+    const st = { color: "", talle: "", q: "", soloSin: false };
+    const cambios = new Map(); // productId -> talles editados
+    const fC = h("select", { onchange: () => { st.color = fC.value; draw(); } });
+    const fT = h("select", { onchange: () => { st.talle = fT.value; draw(); } });
+    const fQ = h("input", { type: "search", placeholder: "Buscar producto…", oninput: () => { st.q = fQ.value.toLowerCase(); draw(); } });
+    const fS = h("input", { type: "checkbox", onchange: () => { st.soloSin = fS.checked; draw(); } });
+    const guardar = h("button", { class: "btn", type: "button", disabled: true }, "Guardar cambios");
+    const totales = h("div", { class: "stats", style: "margin-bottom:12px" });
+    const box = h("div");
+    c.append(h("div", { class: "form-row", style: "margin-bottom:12px;align-items:flex-end" },
+      h("div", { class: "field", style: "flex:2 1 200px" }, h("label", { class: "lbl" }, "Producto"), fQ),
+      h("div", { class: "field" }, h("label", { class: "lbl" }, "Color"), fC), h("div", { class: "field" }, h("label", { class: "lbl" }, "Talle"), fT),
+      h("div", { class: "field auto" }, h("label", { class: "check" }, fS, "Solo sin stock")),
+      h("div", { class: "field auto" }, guardar)), totales, box);
+    const load = async () => {
+      [products, sizes, colors] = await Promise.all([api("GET", "/api/admin/products"), api("GET", "/api/admin/sizes"), api("GET", "/api/admin/colors")]);
+      sizes.sort(byOrden); colors.sort(byOrden); cambios.clear(); guardar.disabled = true;
+      const opt = (sel, list, cur) => { sel.innerHTML = ""; [["", "Todos"]].concat(list.map((x) => [x, x])).forEach(([v, l]) => sel.append(h("option", { value: v, selected: v === cur }, l))); };
+      const usados = (k) => Array.from(new Set(products.flatMap((p) => (p.talles || []).map((t) => t[k])).filter(Boolean)));
+      const ordC = colors.map((x) => x.nombre), ordT = sizes.map((x) => x.nombre);
+      const ord = (arr, o) => arr.sort((a, b) => (o.indexOf(a) < 0 ? 999 : o.indexOf(a)) - (o.indexOf(b) < 0 ? 999 : o.indexOf(b)));
+      opt(fC, ord(usados("color"), ordC), st.color); opt(fT, ord(usados("nombre"), ordT), st.talle);
+      draw();
+    };
+    guardar.onclick = async () => {
+      guardar.disabled = true;
+      try {
+        for (const [id, talles] of cambios) await api("PUT", "/api/admin/products/" + id, { talles });
+        toast("Stock guardado (" + cambios.size + " producto" + (cambios.size === 1 ? "" : "s") + ")"); await load();
+      } catch (e) { toast(e.message, true); guardar.disabled = false; }
+    };
+    function draw() {
+      const filas = [];
+      let total = 0, sinStock = 0;
+      products.slice().sort(byOrden).forEach((p) => {
+        if (!p.controlStock) return;
+        if (st.q && !(p.nombre + " " + (p.codigo || "")).toLowerCase().includes(st.q)) return;
+        const talles = cambios.get(p.id) || p.talles || [];
+        if (!talles.length) {
+          if (st.color || st.talle) return;
+          total += p.stock || 0; if (!p.stock) sinStock++;
+          if (st.soloSin && p.stock) return;
+          filas.push({ p, t: null });
+          return;
+        }
+        talles.forEach((t, i) => {
+          if ((st.color && t.color !== st.color) || (st.talle && t.nombre !== st.talle)) return;
+          total += t.stock; if (!t.stock) sinStock++;
+          if (st.soloSin && t.stock) return;
+          filas.push({ p, t, i });
+        });
+      });
+      totales.innerHTML = "";
+      totales.append(h("div", { class: "stat" }, h("div", { class: "l" }, "Prendas en stock"), h("div", { class: "v" }, total)),
+        h("div", { class: "stat" }, h("div", { class: "l" }, "Variantes"), h("div", { class: "v" }, filas.length)),
+        h("div", { class: "stat" }, h("div", { class: "l" }, "Sin stock"), h("div", { class: "v" }, sinStock)));
+      box.innerHTML = "";
+      box.append(tabla(["Producto", "Color", "Talle", { label: "Stock", cls: "num" }], filas.map(({ p, t, i }) => {
+        const col = t && t.color ? (colors.find((x) => x.nombre === t.color) || {}).hex : "";
+        const inp = h("input", { type: "number", min: 0, step: 1, value: t ? t.stock : (p.stock || 0), style: "max-width:100px;text-align:right" });
+        inp.oninput = () => {
+          const v = Math.max(0, parseInt(inp.value, 10) || 0);
+          if (t) { const arr = (cambios.get(p.id) || p.talles).map((x) => Object.assign({}, x)); arr[i].stock = v; cambios.set(p.id, arr); }
+          else { api("PUT", "/api/admin/products/" + p.id, { stock: v }).then(() => { p.stock = v; toast("Guardado"); }).catch((e) => toast(e.message, true)); return; }
+          guardar.disabled = false;
+        };
+        return h("tr", null, h("td", { class: "b" }, p.nombre, p.codigo ? h("span", { class: "peq" }, p.codigo) : null),
+          h("td", null, t && t.color ? [col ? h("span", { style: "display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid #555;vertical-align:middle;margin-right:6px;background:" + col }) : null, t.color] : "—"),
+          h("td", null, t && t.nombre ? t.nombre : "—"), h("td", { class: "num" }, inp));
+      }), "No hay variantes con ese filtro. Solo aparecen los productos con «Controlar stock» activado."));
     }
     await load();
   };
