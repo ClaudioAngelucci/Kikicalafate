@@ -661,6 +661,9 @@
     var mini = d.querySelectorAll(".miniaturas button");
     mini.forEach(function (b, i) {
       b.onclick = function () {
+        // Si la foto es la de un color, tocarla elige ese color.
+        var fc = p.fotosColor || {}, col = Object.keys(fc).filter(function (k) { return fc[k] === fotos[i] && cols.indexOf(k) >= 0; })[0];
+        if (col) { var cb = d.querySelector('[data-color="' + col.replace(/"/g, "") + '"]'); if (cb) { cb.click(); return; } }
         d.querySelector(".galeria-principal").innerHTML = imgHtml(fotos[i], p.nombre);
         mini.forEach(function (x) { x.classList.remove("activa"); }); b.classList.add("activa");
       };
