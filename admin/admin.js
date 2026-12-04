@@ -1619,6 +1619,7 @@
         { key: "textoAgregar", label: "Botón «agregar»" },
         { key: "textoBotonPedido", label: "Botón para enviar el pedido" },
         { key: "textoSinStock", label: "Texto cuando no hay stock" },
+        { key: "ocultarSinStock", label: "Ocultar productos sin stock", type: "checkbox", full: true, help: "Los productos agotados no se muestran en la tienda (ni su foto). Vuelven a aparecer solos cuando les cargás stock." },
         { key: "notaPie", label: "Nota al pie (opcional)", type: "textarea", rows: 2, full: true },
         { key: "textoArrepentimiento", label: "Texto de la página Botón de arrepentimiento", type: "textarea", rows: 3, full: true }]),
       grupo("Buscadores (SEO)", "Cómo aparece la tienda en Google y al compartir el link.", [

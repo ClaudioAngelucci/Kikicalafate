@@ -149,7 +149,7 @@ const SETTINGS_SCHEMA = {
   horarios: "s", lema: "s", copyright: "s", notaPie: "t", logo: "s", logoPie: "s", favicon: "s", seoTitulo: "s",
   seoDescripcion: "t", placeholderBuscador: "s", mostrarBuscador: "b", textoAgregar: "s", textoBotonPedido: "s",
   mensajePedido: "t", cierrePedido: "t", pedirNombre: "b", pedirTelefono: "b", permitirCupones: "b",
-  textoSinStock: "s", textoArrepentimiento: "t"
+  textoSinStock: "s", ocultarSinStock: "b", textoArrepentimiento: "t"
 };
 const DESIGN_SCHEMA = {
   fondo: "c", superficie: "c", texto: "c", textoSecundario: "c", principal: "c", textoBoton: "c", crema: "c",
@@ -345,7 +345,13 @@ function activeByDate(b) {
   return b.activo && (!b.desde || hoy >= b.desde) && (!b.hasta || hoy <= b.hasta);
 }
 const byOrden = (a, b) => (a.orden || 0) - (b.orden || 0);
+// Si está activado "Ocultar productos sin stock", los agotados no se muestran en la tienda.
 function publicSite() {
+  const site = publicSiteCompleto();
+  if (db.settings.ocultarSinStock) site.products = site.products.filter((p) => !p.sinStock);
+  return site;
+}
+function publicSiteCompleto() {
   const hidden = new Set();
   const cats = db.categories.slice().sort(byOrden);
   const isHidden = (c, g = 0) => !c.visible || (c.parentId && g < 50 && (() => { const p = cats.find((x) => x.id === c.parentId); return p ? isHidden(p, g + 1) : false; })());
