@@ -329,14 +329,14 @@
       const commit = () => { state[f.key] = talles; };
       wrap.innerHTML = "";
       if (!talles.length) wrap.append(h("div", { class: "help", style: "margin-bottom:6px" }, "Sin variantes (producto de talle y color únicos, como una gorra). Agregá talles y colores abajo."));
-      else wrap.append(h("div", { class: "help" }, "Talle · Color · " + (conStock ? "Stock · " : "") + "Precio propio (vacío = el precio del producto)"));
+      else wrap.append(h("div", { class: "help" }, "Talle · Color · Cantidad · Precio propio (vacío = el precio del producto)"));
       talles.forEach((t, i) => {
         const sel = (opts, val, on) => { const x = h("select", { class: "sel", onchange: () => on(x.value) }, [h("option", { value: "" }, "—")].concat(Array.from(new Set(opts.concat(val ? [val] : []))).map((o) => h("option", { value: o, selected: o === val }, o)))); return x; };
         const nom = sel(SZ, t.nombre, (v) => { talles[i].nombre = v; set(talles); });
         const col = sel(CL, t.color, (v) => { talles[i].color = v; set(talles); });
-        const stk = h("input", { type: "number", class: "stock", min: 0, step: 1, value: t.stock || 0, oninput: () => { talles[i].stock = Math.max(0, parseInt(stk.value, 10) || 0); commit(); } });
+        const stk = h("input", { type: "number", class: "stock", min: 0, step: 1, placeholder: "Cant.", title: "Cantidad", value: t.stock || "", oninput: () => { talles[i].stock = Math.max(0, parseInt(stk.value, 10) || 0); commit(); } });
         const pre = h("input", { type: "number", class: "stock", min: 0, step: "any", placeholder: "$", value: t.precio == null ? "" : t.precio, oninput: () => { talles[i].precio = pre.value === "" ? null : Number(pre.value); commit(); } });
-        wrap.append(h("div", { class: "fila" }, nom, col, conStock ? stk : null, pre,
+        wrap.append(h("div", { class: "fila" }, nom, col, stk, pre,
           h("button", { type: "button", class: "flecha", disabled: i === 0, title: "Subir", onclick: () => { talles.splice(i - 1, 0, talles.splice(i, 1)[0]); set(talles); draw(); } }, "↑"),
           h("button", { type: "button", class: "flecha", disabled: i === talles.length - 1, title: "Bajar", onclick: () => { talles.splice(i + 1, 0, talles.splice(i, 1)[0]); set(talles); draw(); } }, "↓"),
           h("button", { type: "button", class: "link rojo", onclick: () => { talles.splice(i, 1); set(talles); draw(); } }, "Quitar")));
@@ -345,16 +345,17 @@
       const aC = h("select", null, [h("option", { value: "" }, "Sin color")].concat(CL.map((c) => h("option", { value: c }, c))));
       const checks = SZ.map((t) => { const cb = h("input", { type: "checkbox", value: t }); return { t, cb, el: h("label", { class: "chip", style: "display:inline-flex;gap:4px;align-items:center" }, cb, t) }; });
       const todos = h("button", { type: "button", class: "chip", onclick: () => { const all = !checks.every((x) => x.cb.checked); checks.forEach((x) => { x.cb.checked = all; }); } }, "Todos");
+      const aQ = h("input", { type: "number", class: "stock", min: 0, step: 1, placeholder: "Cantidad", title: "Cantidad de cada talle", style: "width:90px" });
       const add = h("button", { type: "button", class: "btn outline sm", onclick: () => {
         const ts = checks.filter((x) => x.cb.checked).map((x) => x.t);
         const lista = ts.length ? ts : [""];
         if (!ts.length && !aC.value) return toast("Elegí al menos un talle o un color", true);
         let n = 0;
-        lista.forEach((t) => { if (!talles.some((x) => x.nombre === t && x.color === aC.value)) { talles.push({ nombre: t, color: aC.value, stock: 0, precio: null }); n++; } });
+        lista.forEach((t) => { if (!talles.some((x) => x.nombre === t && x.color === aC.value)) { talles.push({ nombre: t, color: aC.value, stock: Math.max(0, parseInt(aQ.value, 10) || 0), precio: null }); n++; } });
         set(talles); draw(); toast(n ? n + " variante(s) agregada(s)" : "Ya estaban cargadas");
       } }, "Agregar");
-      wrap.append(h("div", { class: "agregar-variantes" }, h("div", { class: "help", style: "margin:10px 0 4px" }, "Agregar variantes: elegí un color y marcá los talles"),
-        h("div", { class: "chips" }, aC, checks.map((x) => x.el), todos, add)));
+      wrap.append(h("div", { class: "agregar-variantes" }, h("div", { class: "help", style: "margin:10px 0 4px" }, "Agregar variantes: elegí un color, marcá los talles y poné la cantidad de cada uno"),
+        h("div", { class: "chips" }, aC, checks.map((x) => x.el), todos, aQ, add)));
     };
     let lastStock = !!state.controlStock;
     wrap.refresh = (st) => { if (!!st.controlStock !== lastStock) { lastStock = !!st.controlStock; draw(); } };
@@ -975,15 +976,21 @@
       { key: "controlStock", label: "Controlar stock (descuenta al vender y avisa \"Sin stock\")", type: "checkbox", full: true },
       { key: "talles", label: "Talles y colores", type: "talles", full: true, sizes, colors },
       { key: "fotosColor", label: "Foto de cada color", type: "fotosColor", full: true, help: "Al tocar un color en la tienda, la foto grande cambia a la que elijas acá." },
-      { key: "stock", label: "Stock (unidades)", type: "number", min: 0, show: (v) => v.controlStock && !(v.talles && v.talles.length) },
+      { key: "stock", label: "Cantidad (unidades)", type: "number", min: 0, show: (v) => !(v.talles && v.talles.length) },
       { key: "publicado", label: "Publicado en la tienda", type: "checkbox", auto: true },
       { key: "destacado", label: "Destacado", type: "checkbox", auto: true },
       { key: "nuevo", label: "Etiqueta \"Nuevo\"", type: "checkbox", auto: true }
     ];
+    // Si cargaste cantidades, se activa solo "Controlar stock" (así la tienda descuenta las ventas).
+    const conCantidad = (v) => {
+      const hay = (v.talles || []).length ? v.talles.some((t) => t.stock > 0) : v.stock > 0;
+      if (hay) v.controlStock = true;
+    };
     const editar = (p) => formModal({
       title: p ? "Editar producto" : "Nuevo producto", wide: true, fields: fields(),
       values: p ? JSON.parse(JSON.stringify(p)) : { publicado: true, talles: [], fotos: [], precio: 0, precioAnterior: null, categoriaId: st.cat || "" },
       onSave: async (v) => {
+        conCantidad(v);
         if (p) await api("PUT", "/api/admin/products/" + p.id, v); else await api("POST", "/api/admin/products", v);
         toast("Producto guardado"); await load();
       }
@@ -997,10 +1004,10 @@
           { key: "precioAnterior", label: "Precio anterior (opcional)", type: "money", nullable: true, min: 0 },
           { key: "controlStock", label: "Controlar stock", type: "checkbox", full: true },
           { key: "talles", label: "Talles, colores y stock", type: "talles", full: true, sizes, colors },
-          { key: "stock", label: "Stock (unidades)", type: "number", min: 0, show: (x) => x.controlStock && !(x.talles && x.talles.length) }
+          { key: "stock", label: "Cantidad (unidades)", type: "number", min: 0, show: (x) => !(x.talles && x.talles.length) }
         ],
         values: v,
-        onSave: async (x) => { await api("PUT", "/api/admin/products/" + p.id, { precio: x.precio, precioAnterior: x.precioAnterior, controlStock: x.controlStock, talles: x.talles, stock: x.stock }); toast("Guardado"); await load(); }
+        onSave: async (x) => { conCantidad(x); await api("PUT", "/api/admin/products/" + p.id, { precio: x.precio, precioAnterior: x.precioAnterior, controlStock: x.controlStock, talles: x.talles, stock: x.stock }); toast("Guardado"); await load(); }
       });
     };
     const duplicar = async (p) => {
