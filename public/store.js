@@ -618,8 +618,17 @@
       } else { sd.textContent = ""; if (!p.sinStock) { btn.disabled = false; btn.textContent = cfg.textoAgregar || "Agregar al pedido"; } }
     };
     d.querySelectorAll("[data-talle]").forEach(function (b) { b.onclick = function () { talle = b.dataset.talle; pintar(); }; });
-    d.querySelectorAll("[data-color]").forEach(function (b) { b.onclick = function () { color = b.dataset.color; pintar(); }; });
+    d.querySelectorAll("[data-color]").forEach(function (b) { b.onclick = function () {
+      color = b.dataset.color; pintar();
+      // Si ese color tiene su foto, se muestra en grande (y se marca la miniatura si está entre las fotos).
+      var fc = (p.fotosColor || {})[color];
+      if (fc) {
+        d.querySelector(".galeria-principal").innerHTML = imgHtml(fc, p.nombre + " " + color);
+        d.querySelectorAll(".miniaturas button").forEach(function (x, k) { x.classList.toggle("activa", fotos[k] === fc); });
+      }
+    }; });
     pintar();
+    if (color && (p.fotosColor || {})[color]) setTimeout(function () { var b = d.querySelector('[data-color="' + color.replace(/"/g, "") + '"]'); if (b) b.click(); }, 0);
     var mini = d.querySelectorAll(".miniaturas button");
     mini.forEach(function (b, i) {
       b.onclick = function () {

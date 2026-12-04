@@ -118,7 +118,7 @@ function audit(user, accion, detalle) {
 const SCHEMAS = {
   products: {
     codigo: "s", nombre: "s", descripcion: "t", categoriaId: "s", precio: "n", precioAnterior: "nn",
-    talles: "talles", controlStock: "b", stock: "n", fotos: "list", publicado: "b", destacado: "b", nuevo: "b", orden: "n"
+    talles: "talles", controlStock: "b", stock: "n", fotos: "list", fotosColor: "fotosColor", publicado: "b", destacado: "b", nuevo: "b", orden: "n"
   },
   categories: { nombre: "s", slug: "s", parentId: "s", imagen: "s", visible: "b", destacada: "b", orden: "n" },
   sizes: { nombre: "s", orden: "n" },
@@ -188,6 +188,15 @@ function cleanValue(type, v) {
           stock: Math.max(0, Math.floor(Number(t && t.stock) || 0)), precio: pr };
       }).filter((t) => (t.nombre || t.color) && !seen.has(t.nombre + "|" + t.color) && seen.add(t.nombre + "|" + t.color)).slice(0, 300);
     }
+    case "fotosColor": {
+      // { "Negro": "/uploads/...jpg", "Gris": "..." }: la foto que se muestra al elegir cada color.
+      const o = {};
+      if (v && typeof v === "object" && !Array.isArray(v)) for (const [k, u] of Object.entries(v).slice(0, 60)) {
+        const key = String(k).trim().slice(0, 40), url = String(u || "").trim().slice(0, 500);
+        if (key && url) o[key] = url;
+      }
+      return o;
+    }
     default: throw new Error("tipo desconocido " + type);
   }
 }
@@ -201,7 +210,7 @@ function defaultsFor(schema) {
   const o = {};
   for (const [k, t] of Object.entries(schema)) {
     if (Array.isArray(t)) o[k] = t[0];
-    else o[k] = { s: "", t: "", n: 0, nn: null, b: false, d: "", list: [], talles: [], c: "#000000" }[t];
+    else o[k] = { s: "", t: "", n: 0, nn: null, b: false, d: "", list: [], talles: [], fotosColor: {}, c: "#000000" }[t];
   }
   return o;
 }
@@ -351,7 +360,7 @@ function publicSite() {
       const sinStock = p.controlStock && (talles.length ? !talles.some((t) => t.disponible) : !(p.stock > 0));
       return {
         id: p.id, codigo: p.codigo, nombre: p.nombre, descripcion: p.descripcion, categoriaId: p.categoriaId,
-        precio: p.precio, precioAnterior: p.precioAnterior, talles, sinStock, fotos: p.fotos || [],
+        precio: p.precio, precioAnterior: p.precioAnterior, talles, sinStock, fotos: p.fotos || [], fotosColor: p.fotosColor || {},
         destacado: p.destacado, nuevo: p.nuevo
       };
     }),

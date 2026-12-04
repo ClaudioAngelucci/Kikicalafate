@@ -176,6 +176,7 @@
     if (t === "video") return videoControl(f, state, set, changed);
     if (t === "images") return imagesControl(f, state, set);
     if (t === "talles") return tallesControl(f, state, set);
+    if (t === "fotosColor") return fotosColorControl(f, state, set);
     // text, number, money, date, email, password, url
     const isNum = t === "number" || t === "money";
     const inp = h("input", {
@@ -331,8 +332,8 @@
       else wrap.append(h("div", { class: "help" }, "Talle · Color · " + (conStock ? "Stock · " : "") + "Precio propio (vacío = el precio del producto)"));
       talles.forEach((t, i) => {
         const sel = (opts, val, on) => { const x = h("select", { class: "sel", onchange: () => on(x.value) }, [h("option", { value: "" }, "—")].concat(Array.from(new Set(opts.concat(val ? [val] : []))).map((o) => h("option", { value: o, selected: o === val }, o)))); return x; };
-        const nom = sel(SZ, t.nombre, (v) => { talles[i].nombre = v; commit(); });
-        const col = sel(CL, t.color, (v) => { talles[i].color = v; commit(); });
+        const nom = sel(SZ, t.nombre, (v) => { talles[i].nombre = v; set(talles); });
+        const col = sel(CL, t.color, (v) => { talles[i].color = v; set(talles); });
         const stk = h("input", { type: "number", class: "stock", min: 0, step: 1, value: t.stock || 0, oninput: () => { talles[i].stock = Math.max(0, parseInt(stk.value, 10) || 0); commit(); } });
         const pre = h("input", { type: "number", class: "stock", min: 0, step: "any", placeholder: "$", value: t.precio == null ? "" : t.precio, oninput: () => { talles[i].precio = pre.value === "" ? null : Number(pre.value); commit(); } });
         wrap.append(h("div", { class: "fila" }, nom, col, conStock ? stk : null, pre,
@@ -357,6 +358,29 @@
     };
     let lastStock = !!state.controlStock;
     wrap.refresh = (st) => { if (!!st.controlStock !== lastStock) { lastStock = !!st.controlStock; draw(); } };
+    draw();
+    return wrap;
+  }
+
+  // Foto de cada color: elegís, entre las fotos del producto, cuál se muestra al tocar ese color en la tienda.
+  function fotosColorControl(f, state, set) {
+    const wrap = h("div", { class: "fotos-color" });
+    const draw = () => {
+      const fotos = state.fotos || [], map = Object.assign({}, state.fotosColor || {});
+      const cols = Array.from(new Set((state.talles || []).map((t) => t.color).filter(Boolean)));
+      wrap.innerHTML = "";
+      if (!cols.length) { wrap.append(h("div", { class: "help" }, "Cuando el producto tenga colores, acá elegís qué foto se muestra al tocar cada uno.")); return; }
+      if (!fotos.length) { wrap.append(h("div", { class: "help" }, "Primero agregá las fotos del producto (una de cada color) y después elegí acá cuál corresponde a cada color.")); return; }
+      cols.forEach((c) => {
+        const row = h("div", { class: "fila", style: "display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap" }, h("span", { class: "b", style: "min-width:110px" }, c));
+        const opts = [h("button", { type: "button", class: "chip" + (!map[c] ? " activo" : ""), onclick: () => { delete map[c]; set(map); draw(); } }, "Sin foto propia")];
+        fotos.forEach((u, i) => opts.push(h("button", { type: "button", class: "foto-op" + (map[c] === u ? " activo" : ""), title: "Foto " + (i + 1), onclick: () => { map[c] = u; set(map); draw(); } },
+          h("img", { src: u, alt: "Foto " + (i + 1), style: "width:44px;height:44px;object-fit:cover;border-radius:6px;display:block" }))));
+        row.append(...opts); wrap.append(row);
+      });
+    };
+    let last = "";
+    wrap.refresh = (st) => { const k = JSON.stringify([st.fotos, (st.talles || []).map((t) => t.color)]); if (k !== last) { last = k; draw(); } };
     draw();
     return wrap;
   }
@@ -950,6 +974,7 @@
       { key: "descripcion", label: "Descripción", type: "textarea", full: true, rows: 4 },
       { key: "controlStock", label: "Controlar stock (descuenta al vender y avisa \"Sin stock\")", type: "checkbox", full: true },
       { key: "talles", label: "Talles y colores", type: "talles", full: true, sizes, colors },
+      { key: "fotosColor", label: "Foto de cada color", type: "fotosColor", full: true, help: "Al tocar un color en la tienda, la foto grande cambia a la que elijas acá." },
       { key: "stock", label: "Stock (unidades)", type: "number", min: 0, show: (v) => v.controlStock && !(v.talles && v.talles.length) },
       { key: "publicado", label: "Publicado en la tienda", type: "checkbox", auto: true },
       { key: "destacado", label: "Destacado", type: "checkbox", auto: true },

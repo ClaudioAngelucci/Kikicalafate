@@ -274,3 +274,6 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
 .cargando { color: var(--muted); padding: 30px 0; }
 .talles-editor .fila select.sel { width: 130px; flex: none; }
 .agregar-variantes .chips select { width: auto; }
+.fotos-color .foto-op { padding: 2px; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; }
+.fotos-color .foto-op.activo { border-color: var(--gold); }
+.fotos-color .chip.activo { border-color: var(--gold); }
