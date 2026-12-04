@@ -600,10 +600,13 @@
       }).join("") + "</div>" : "") +
       (tals.length ? '<div>Talle</div><div class="talles-botones">' + tals.map(function (t) { return '<button type="button" data-talle="' + esc(t) + '">' + esc(t) + "</button>"; }).join("") + "</div>" : "") +
       '<div class="stock-detalle" id="stock-detalle"></div>' +
+      (p.sinStock ? "" : '<div class="cantidad-detalle"><span>Cantidad</span><div class="cant-control"><button type="button" data-q="-1" aria-label="Restar">−</button><span id="cant-detalle">1</span><button type="button" data-q="1" aria-label="Sumar">+</button></div></div>') +
       '<button class="btn" type="button" id="agregar-detalle" style="width:100%;padding:14px;font-size:16px"' + (p.sinStock ? " disabled" : "") + ">" + esc(p.sinStock ? (cfg.textoSinStock || "Sin stock") : (cfg.textoAgregar || "Agregar al pedido")) + "</button>" +
       (p.descripcion ? '<div class="descripcion texto-libre" style="padding:0">' + formato(p.descripcion) + "</div>" : "") +
       "</div>";
-    var talle = tals.length === 1 ? tals[0] : "", color = cols.length === 1 ? cols[0] : "";
+    var talle = tals.length === 1 ? tals[0] : "", color = cols.length === 1 ? cols[0] : "", cant = 1;
+    var maxCant = function () { var x = varDe(p, talle, color); return x && x.stock != null ? Math.max(1, x.stock) : 99; };
+    var pintarCant = function () { cant = Math.max(1, Math.min(cant, maxCant())); var c = d.querySelector("#cant-detalle"); if (c) c.textContent = cant; };
     var pintar = function () {
       d.querySelectorAll("[data-talle]").forEach(function (b) {
         var t = b.dataset.talle, ok = p.talles.some(function (x) { return x.nombre === t && (!color || (x.color || "") === color) && x.disponible; });
@@ -617,11 +620,17 @@
       var v = varDe(p, talle, color), sd = d.querySelector("#stock-detalle"), btn = d.querySelector("#agregar-detalle");
       if (v) {
         d.querySelector(".detalle-precio").innerHTML = precio(v.precio != null ? v.precio : p.precio) + (enOferta(p) && v.precio === p.precio ? "<del>" + precio(p.precioAnterior) + "</del>" : "");
-        sd.textContent = v.disponible ? (v.stock != null ? "Stock disponible: " + v.stock : "") : (cfg.textoSinStock || "Sin stock");
+        sd.textContent = v.disponible ? (v.stock != null ? (v.stock === 1 ? "Queda 1 disponible" : "Hay " + v.stock + " disponibles") : "") : (cfg.textoSinStock || "Sin stock");
         btn.disabled = !v.disponible;
         btn.textContent = v.disponible ? (cfg.textoAgregar || "Agregar al pedido") : (cfg.textoSinStock || "Sin stock");
       } else { sd.textContent = ""; if (!p.sinStock) { btn.disabled = false; btn.textContent = cfg.textoAgregar || "Agregar al pedido"; } }
+      pintarCant();
     };
+    d.querySelectorAll("[data-q]").forEach(function (b) { b.onclick = function () {
+      var m = maxCant(), n = cant + Number(b.dataset.q);
+      if (n > m) aviso(m === 1 ? "Queda 1 disponible" : "Hay " + m + " disponibles");
+      cant = n; pintarCant();
+    }; });
     d.querySelectorAll("[data-talle]").forEach(function (b) { b.onclick = function () { talle = b.dataset.talle; pintar(); }; });
     d.querySelectorAll("[data-color]").forEach(function (b) { b.onclick = function () {
       color = b.dataset.color; pintar();
@@ -645,7 +654,7 @@
       if (tals.length && !talle) { aviso("Elegí un talle"); return; }
       if (cols.length && !color) { aviso("Elegí un color"); return; }
       if (p.talles.length && !varDe(p, talle, color)) { aviso("Esa combinación no está disponible"); return; }
-      agregar(p, talle, 1, color);
+      agregar(p, talle, cant, color);
     };
     v.appendChild(d);
   }

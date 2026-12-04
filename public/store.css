@@ -266,3 +266,9 @@ footer .copy { margin-top: 18px; color: var(--dorado); font-size: 13px; white-sp
 .stock-detalle { font-size: 14px; opacity: .8; margin: -6px 0 12px; min-height: 1em; }
 .colores-mini { display: flex; gap: 4px; margin: 2px 0 8px; }
 .colores-mini span { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--borde); display: inline-block; }
+
+.cantidad-detalle { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
+.cant-control { display: inline-flex; align-items: center; border: 1px solid rgba(128,128,128,.4); border-radius: 8px; overflow: hidden; }
+.cant-control button { width: 40px; height: 40px; background: none; border: 0; color: inherit; font-size: 20px; cursor: pointer; }
+.cant-control span { min-width: 36px; text-align: center; font-weight: 600; }
+.stock-detalle { font-weight: 600; opacity: 1; }
