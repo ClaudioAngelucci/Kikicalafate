@@ -173,6 +173,10 @@
     }
     var tallesDisp = (p.talles || []);
     var elegirEnFicha = conColor(p) && tallesDisp.length > 1;
+    // Texto del botón según lo que haya para elegir: color, talle o los dos.
+    var nCol = unicos(tallesDisp.map(function (t) { return t.color; }), []).filter(Boolean).length;
+    var nTal = unicos(tallesDisp.map(function (t) { return t.nombre; }), []).filter(Boolean).length;
+    var textoElegir = nCol > 1 && nTal > 1 ? "Elegir color y talle" : nCol > 1 ? "Elegir color" : "Elegir talle";
     var select = "";
     if (tallesDisp.length > 1 && !p.sinStock && !elegirEnFicha) {
       select = '<select class="talle-select" aria-label="Talle de ' + esc(p.nombre) + '"><option value="">Elegí talle</option>' +
@@ -184,9 +188,9 @@
       '<a class="nombre" href="/producto/' + esc(p.id) + '">' + esc(p.nombre) + "</a>" +
       '<div class="precio">' + precio(p.precio) + (enOferta(p) ? "<del>" + precio(p.precioAnterior) + "</del>" : "") + "</div>" +
       select +
-      (elegirEnFicha ? '<div class="colores-mini">' + coloresConStock(p, unicos(tallesDisp.map(function (t) { return t.color; }), (S.colors || []).map(function (c) { return c.nombre; }))).slice(0, 8).map(function (c) {
+      (conColor(p) ? '<div class="colores-mini">' + coloresConStock(p, unicos(tallesDisp.map(function (t) { return t.color; }), (S.colors || []).map(function (c) { return c.nombre; }))).slice(0, 8).map(function (c) {
         var hx = hexColor(c); return hx ? '<span title="' + esc(c) + '" style="background:' + hx + '"></span>' : ""; }).join("") + "</div>" : "") +
-      '<button class="btn" type="button"' + (p.sinStock ? " disabled" : "") + ">" + esc(p.sinStock ? (cfg.textoSinStock || "Sin stock") : elegirEnFicha ? "Elegir color y talle" : (cfg.textoAgregar || "Agregar al pedido")) + "</button>";
+      '<button class="btn" type="button"' + (p.sinStock ? " disabled" : "") + ">" + esc(p.sinStock ? (cfg.textoSinStock || "Sin stock") : elegirEnFicha ? textoElegir : (cfg.textoAgregar || "Agregar al pedido")) + "</button>";
     var btn = d.querySelector("button");
     btn.onclick = function () {
       if (elegirEnFicha) { navegar("/producto/" + p.id); return; }
