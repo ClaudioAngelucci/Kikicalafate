@@ -157,7 +157,17 @@
   function varDe(p, talle, color) { return (p.talles || []).filter(function (t) { return t.nombre === (talle || "") && (t.color || "") === (color || ""); })[0] || null; }
   function precioLinea(l) { var p = productoById(l.productId); if (!p) return 0; var v = varDe(p, l.talle, l.color); return v && v.precio != null ? v.precio : p.precio; }
   function nombreVar(talle, color) { return [talle, color].filter(Boolean).join(" / "); }
-  function hexColor(n) { var c = (S.colors || []).filter(function (x) { return x.nombre === n; })[0]; return c && c.hex ? c.hex : ""; }
+  function hexColor(n) {
+    var buscar = function (k) { var c = (S.colors || []).filter(function (x) { return x.nombre.toLowerCase() === k.toLowerCase(); })[0]; return c && c.hex ? c.hex : ""; };
+    var hx = buscar(n);
+    // Combinaciones (packs): "Blanco, gris y negro" -> círculo dividido con los tres colores.
+    var partes = String(n || "").split(/\s*(?:,|\+|\/|\by\b)\s*/i).filter(Boolean);
+    if (partes.length > 1) {
+      var hs = partes.map(buscar);
+      if (hs.every(Boolean)) { var paso = 100 / hs.length; return "conic-gradient(" + hs.map(function (h, i) { return h + " " + (i * paso) + "% " + ((i + 1) * paso) + "%"; }).join(", ") + ")"; }
+    }
+    return hx;
+  }
   function unicos(arr, orden) {
     var u = []; arr.forEach(function (x) { if (x && u.indexOf(x) < 0) u.push(x); });
     return u.sort(function (a, b) { var ia = orden.indexOf(a), ib = orden.indexOf(b); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); });
