@@ -277,3 +277,12 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
 .fotos-color .foto-op { padding: 2px; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; }
 .fotos-color .foto-op.activo { border-color: var(--gold); }
 .fotos-color .chip.activo { border-color: var(--gold); }
+
+.biblio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.biblio-item { position: relative; display: flex; flex-direction: column; gap: 3px; align-items: stretch; background: none; border: 2px solid transparent; border-radius: 10px; padding: 4px; color: inherit; text-align: left; font: inherit; }
+button.biblio-item { cursor: pointer; }
+.biblio-item img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 8px; border: 1px solid var(--line2); display: block; }
+.biblio-item small { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.biblio-item .peq { color: var(--muted); }
+.biblio-item.activo { border-color: var(--gold); }
+.biblio-item .marca { position: absolute; top: 8px; right: 8px; background: var(--gold); color: #000; font-weight: 700; border-radius: 999px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 12px; }

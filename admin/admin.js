@@ -110,10 +110,57 @@
       img.src = url;
     });
   }
-  async function uploadFile(file) {
+  async function uploadFile(file, biblioteca) {
     const data = await fileToDataUrl(file);
-    const r = await api("POST", "/api/admin/upload", { data });
+    const nombre = String(file.name || "").replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ");
+    const r = await api("POST", "/api/admin/upload", { data, nombre, biblioteca: !!biblioteca });
     return r.url;
+  }
+  // Sube varias fotos a la biblioteca (Catálogo → Fotos), mostrando el avance.
+  async function subirABiblioteca(files, st) {
+    const urls = [];
+    for (let i = 0; i < files.length; i++) {
+      if (st) st.textContent = "Subiendo " + (i + 1) + " de " + files.length + "…";
+      try { urls.push(await uploadFile(files[i], true)); } catch (e) { toast(files[i].name + ": " + e.message, true); }
+    }
+    if (st) st.textContent = "";
+    return urls;
+  }
+  // Ventana para elegir fotos de la biblioteca (se pueden marcar varias).
+  async function elegirDeBiblioteca(onElegir) {
+    let lista = await api("GET", "/api/admin/biblioteca");
+    const elegidas = [];
+    const q = h("input", { type: "search", placeholder: "Buscar por nombre…", style: "flex:1;min-width:160px" });
+    const st = h("span", { class: "subiendo" });
+    const input = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", multiple: true });
+    const grid = h("div", { class: "biblio-grid" });
+    const btnOk = h("button", { class: "btn", type: "button" }, "Agregar");
+    const pintar = () => {
+      const t = q.value.trim().toLowerCase();
+      grid.innerHTML = "";
+      const vis = lista.filter((x) => !t || (x.nombre || "").toLowerCase().includes(t));
+      if (!vis.length) grid.append(h("p", { class: "help" }, lista.length ? "No hay fotos con ese nombre." : "Todavía no hay fotos en la biblioteca. Subilas con «Subir fotos»."));
+      vis.forEach((x) => {
+        const on = elegidas.includes(x.url);
+        grid.append(h("button", { type: "button", class: "biblio-item" + (on ? " activo" : ""), title: x.nombre || "", onclick: () => {
+          const i = elegidas.indexOf(x.url); if (i >= 0) elegidas.splice(i, 1); else elegidas.push(x.url); pintar();
+        } }, h("img", { src: x.url, alt: x.nombre || "" }), on ? h("span", { class: "marca" }, String(elegidas.indexOf(x.url) + 1)) : null, h("small", null, x.nombre || "Sin nombre")));
+      });
+      btnOk.textContent = elegidas.length ? "Agregar " + elegidas.length + (elegidas.length === 1 ? " foto" : " fotos") : "Agregar";
+      btnOk.disabled = !elegidas.length;
+    };
+    q.oninput = pintar;
+    input.onchange = async () => {
+      const urls = await subirABiblioteca(Array.from(input.files), st);
+      lista = await api("GET", "/api/admin/biblioteca");
+      urls.forEach((u) => { if (!elegidas.includes(u)) elegidas.push(u); });
+      pintar();
+    };
+    const m = modal({ title: "Elegir de mis fotos", wide: true,
+      body: h("div", null, h("div", { style: "display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap" }, q, h("span", { class: "btn outline sm file-btn" }, "Subir fotos", input), st), grid),
+      foot: [h("button", { class: "btn outline", type: "button", onclick: () => m.close() }, "Cancelar"), btnOk] });
+    btnOk.onclick = () => { onElegir(elegidas.slice()); m.close(); };
+    pintar();
   }
 
   // ================================================================ formularios
@@ -312,8 +359,11 @@
         }
         draw();
       };
-      wrap.append(grid, h("div", { style: "margin-top:8px;display:flex;gap:10px;align-items:center" },
-        h("span", { class: "btn outline sm file-btn" }, "Agregar fotos", input), st));
+      const deBiblio = h("button", { type: "button", class: "btn sm", onclick: () => elegirDeBiblioteca((urls) => {
+        urls.forEach((u) => { if (!fotos.includes(u)) fotos.push(u); }); set(fotos.slice()); draw();
+      }) }, "Elegir de mis fotos");
+      wrap.append(grid, h("div", { style: "margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap" },
+        deBiblio, h("span", { class: "btn outline sm file-btn" }, "Subir desde la compu", input), st));
     };
     draw();
     return wrap;
@@ -553,7 +603,7 @@
 
   const NAV = [
     ["Tienda", [["dashboard", "Dashboard"], ["pedidos", "Pedidos"], ["calendario", "Calendario"], ["arrepentimientos", "Arrepentimientos"], ["cupones", "Cupones"]]],
-    ["Catálogo", [["productos", "Productos"], ["stock", "Stock"], ["categorias", "Categorías"], ["talles", "Talles"], ["colores", "Colores"]]],
+    ["Catálogo", [["productos", "Productos"], ["stock", "Stock"], ["categorias", "Categorías"], ["talles", "Talles"], ["colores", "Colores"], ["fotos", "Fotos"]]],
     ["Contenido", [["banners", "Banners"], ["portada", "Página principal"], ["beneficios", "Beneficios"], ["navegacion", "Navegación"], ["nosotros", "Nosotros"], ["preguntas", "Preguntas frecuentes"], ["paginas", "Páginas"]]],
     ["Configuración", [["diseno", "Diseño"], ["configuracion", "Configuración"], ["usuarios", "Usuarios"], ["bitacora", "Bitácora"]], true]
   ];
@@ -1115,6 +1165,36 @@
     await load();
   };
 
+
+  // ---------------------------------------------------------- Fotos (biblioteca)
+  PAGES.fotos = async (c) => {
+    const input = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", multiple: true });
+    const st = h("span", { class: "subiendo" });
+    c.append(pageHead("Fotos", "Tu biblioteca de fotos. Subilas todas juntas acá (podés marcar varias a la vez) y después, al cargar un producto, tocá «Elegir de mis fotos» para usarlas sin buscarlas en la compu.",
+      h("div", { style: "display:flex;gap:10px;align-items:center" }, st, h("span", { class: "btn file-btn" }, "Subir fotos", input))));
+    const q = h("input", { type: "search", placeholder: "Buscar por nombre…", style: "max-width:320px;margin-bottom:12px" });
+    const grid = h("div", { class: "biblio-grid" });
+    c.append(q, grid);
+    let lista = [];
+    const pintar = () => {
+      const t = q.value.trim().toLowerCase();
+      grid.innerHTML = "";
+      const vis = lista.filter((x) => !t || (x.nombre || "").toLowerCase().includes(t));
+      if (!vis.length) grid.append(h("p", { class: "help" }, lista.length ? "No hay fotos con ese nombre." : "Todavía no subiste fotos. Tocá «Subir fotos» y elegí todas las que quieras de la carpeta de tu compu."));
+      vis.forEach((x) => grid.append(h("div", { class: "biblio-item" },
+        h("img", { src: x.url, alt: x.nombre || "" }),
+        h("small", null, x.nombre || "Sin nombre"),
+        h("small", { class: "peq" }, x.usos ? "En " + x.usos + (x.usos === 1 ? " producto" : " productos") : "Sin usar"),
+        h("button", { type: "button", class: "link rojo", onclick: async () => {
+          if (!(await confirmar(x.usos ? "Esta foto la usa " + x.usos + (x.usos === 1 ? " producto" : " productos") + ". Se quita de la biblioteca, pero el producto la sigue mostrando. ¿Seguro?" : "¿Borrar esta foto de la biblioteca?"))) return;
+          await api("DELETE", "/api/admin/biblioteca/" + x.id); await cargar();
+        } }, "Borrar"))));
+    };
+    const cargar = async () => { lista = await api("GET", "/api/admin/biblioteca"); pintar(); };
+    q.oninput = pintar;
+    input.onchange = async () => { const urls = await subirABiblioteca(Array.from(input.files), st); input.value = ""; if (urls.length) toast(urls.length + (urls.length === 1 ? " foto subida" : " fotos subidas")); await cargar(); };
+    await cargar();
+  };
 
   // ---------------------------------------------------------- Colores
   PAGES.colores = async (c) => {

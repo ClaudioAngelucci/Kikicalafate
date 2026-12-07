@@ -67,6 +67,7 @@ function loadDb() {
     db = seed(newId);
     console.log("[kiki] Base de datos nueva creada con los datos iniciales en " + DB_FILE);
   }
+  if (!Array.isArray(db.fotos)) db.fotos = []; // biblioteca de fotos del panel (Catálogo → Fotos)
   if (!Array.isArray(db.colors)) db.colors = seed(newId).colors; // colores para las variantes (agregado después)
   const base = seed(() => "x");
   for (const k of Object.keys(base)) if (db[k] === undefined) db[k] = base[k];
@@ -704,7 +705,31 @@ async function adminApi(req, res, pathname) {
     if (!okSig) throw new HttpError(400, "El archivo no es una imagen válida");
     const name = Date.now().toString(36) + "-" + crypto.randomBytes(6).toString("hex") + "." + (m[2] === "jpeg" ? "jpg" : m[2]);
     fs.writeFileSync(path.join(UPLOAD_DIR, name), buf);
+    // Si viene de la biblioteca, queda guardada en Catálogo → Fotos para elegirla después.
+    if (b.biblioteca) {
+      db.fotos.unshift({ id: newId(), url: "/uploads/" + name, nombre: String(b.nombre || "").trim().slice(0, 120), fecha: new Date().toISOString() });
+      saveDb();
+    }
     return json(res, 201, { url: "/uploads/" + name });
+  }
+
+  // --- biblioteca de fotos: lista y borrado
+  if (col === "biblioteca") {
+    const usadas = () => { const m = {}; db.products.forEach((p) => (p.fotos || []).forEach((u) => { m[u] = (m[u] || 0) + 1; })); return m; };
+    if (req.method === "GET" && !parts[1]) {
+      const m = usadas();
+      return json(res, 200, db.fotos.map((x) => Object.assign({}, x, { usos: m[x.url] || 0 })));
+    }
+    if (req.method === "DELETE" && parts[1]) {
+      const x = db.fotos.find((y) => y.id === parts[1]);
+      if (!x) throw new HttpError(404, "No encontrada");
+      db.fotos = db.fotos.filter((y) => y !== x);
+      // El archivo se borra solo si ningún producto lo usa.
+      if (!usadas()[x.url]) { try { fs.unlinkSync(path.join(UPLOAD_DIR, path.basename(x.url))); } catch (e) { /* ya no estaba */ } }
+      saveDb();
+      return json(res, 200, { ok: true });
+    }
+    throw new HttpError(405, "Método no permitido");
   }
 
   // --- resumen para el dashboard (todo en una sola llamada)
