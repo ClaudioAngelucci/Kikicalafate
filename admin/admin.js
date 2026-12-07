@@ -1135,11 +1135,11 @@
         (!st.estado || (st.estado === "pub" && p.publicado) || (st.estado === "ocu" && !p.publicado) ||
           (st.estado === "sin" && p.controlStock && (p.talles.length ? !p.talles.some((x) => x.stock > 0) : !(p.stock > 0))) ||
           (st.estado === "ofe" && p.precioAnterior > p.precio)));
-      const filtrando = t || ids || st.estado;
       const ordenados = products.slice().sort(byOrden).map((p) => p.id);
+      // Sube o baja el producto respecto del de al lado en la lista que se ve (también con un filtro, ej. «Medias»).
       const mover = async (p, dir) => {
-        const i = ordenados.indexOf(p.id), j = i + dir;
-        if (j < 0 || j >= ordenados.length) return;
+        const vecino = list[list.indexOf(p) + dir]; if (!vecino) return;
+        const i = ordenados.indexOf(p.id), j = ordenados.indexOf(vecino.id);
         [ordenados[i], ordenados[j]] = [ordenados[j], ordenados[i]];
         await intentar(async () => { await api("POST", "/api/admin/products/reorder", { ids: ordenados }); await load(); });
       };
@@ -1155,8 +1155,8 @@
             p.controlStock && p.talles.length ? h("span", { class: "peq" }, p.talles.map((x) => [x.nombre, x.color].filter(Boolean).join("/") + ":" + x.stock).join(" ")) : null),
           h("td", null, p.publicado ? pill("Publicado", "verde") : pill("Oculto"), p.destacado ? [" ", pill("Destacado", "dorado")] : null, p.nuevo ? [" ", pill("Nuevo", "azul")] : null),
           h("td", { class: "acciones" },
-            !filtrando ? [h("button", { class: "flecha", title: "Subir en el catálogo", disabled: i === 0, onclick: () => mover(p, -1) }, "↑"),
-              h("button", { class: "flecha", title: "Bajar en el catálogo", disabled: i === list.length - 1, onclick: () => mover(p, 1) }, "↓"), " "] : null,
+            [h("button", { class: "flecha", title: "Subir en el catálogo", disabled: i === 0, onclick: () => mover(p, -1) }, "↑"),
+              h("button", { class: "flecha", title: "Bajar en el catálogo", disabled: i === list.length - 1, onclick: () => mover(p, 1) }, "↓"), " "],
             h("button", { class: "link gris", onclick: () => precioStock(p) }, "Precio/Stock"),
             h("button", { class: "link gris", onclick: () => duplicar(p) }, "Duplicar"),
             h("button", { class: "link", onclick: () => editar(p) }, "Editar"),
@@ -1165,7 +1165,7 @@
               await intentar(async () => { await api("DELETE", "/api/admin/products/" + p.id); await load(); }, "Producto eliminado");
             } }, "Eliminar")));
       }), products.length ? "No hay productos con ese filtro." : "Todavía no hay productos."));
-      if (!filtrando && list.length > 1) lista.append(h("p", { class: "desc", style: "margin-top:8px" }, "Las flechas ↑ ↓ cambian el orden en que aparecen en la tienda."));
+      if (list.length > 1) lista.append(h("p", { class: "desc", style: "margin-top:8px" }, "Las flechas ↑ ↓ cambian el orden en que aparecen en la tienda."));
     }
     await load();
   };
