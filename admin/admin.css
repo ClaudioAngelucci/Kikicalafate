@@ -288,3 +288,10 @@ button.biblio-item { cursor: pointer; }
 .biblio-item .marca { position: absolute; top: 8px; right: 8px; background: var(--gold); color: #000; font-weight: 700; border-radius: 999px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 12px; }
 
 .imagen-campo { flex-wrap: wrap; }
+
+.videos-prod .video-fila { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 10px; }
+.videos-prod video { width: 160px; height: 120px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line2); background: #000; }
+
+.mini-vid { position: relative; display: block; }
+.mini-vid img, .mini-vid video { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 8px; border: 1px solid var(--line2); display: block; background: #000; }
+.mini-vid .play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 26px; text-shadow: 0 1px 6px rgba(0,0,0,.6); }

@@ -127,41 +127,49 @@
     if (st) st.textContent = "";
     return urls;
   }
+  // Miniatura de un elemento de la biblioteca (foto, o portada del video con ▶).
+  function miniBiblio(x) {
+    if (x.tipo !== "video") return h("img", { src: x.url, alt: x.nombre || "" });
+    return h("span", { class: "mini-vid" }, x.poster ? h("img", { src: x.poster, alt: x.nombre || "" }) : h("video", { src: x.url, muted: true, preload: "metadata" }), h("span", { class: "play" }, "▶"));
+  }
   // Ventana para elegir fotos de la biblioteca (se pueden marcar varias).
-  async function elegirDeBiblioteca(onElegir, una) {
-    let lista = await api("GET", "/api/admin/biblioteca");
+  async function elegirDeBiblioteca(onElegir, una, videos) {
+    const deTipo = (l) => l.filter((x) => (x.tipo === "video") === !!videos);
+    let lista = deTipo(await api("GET", "/api/admin/biblioteca"));
     const elegidas = [];
     const q = h("input", { type: "search", placeholder: "Buscar por nombre…", style: "flex:1;min-width:160px" });
     const st = h("span", { class: "subiendo" });
-    const input = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", multiple: true });
+    const input = h("input", { type: "file", accept: videos ? "video/mp4" : "image/png,image/jpeg,image/webp,image/gif", multiple: !videos });
     const grid = h("div", { class: "biblio-grid" });
     const btnOk = h("button", { class: "btn", type: "button" }, "Agregar");
     const pintar = () => {
       const t = q.value.trim().toLowerCase();
       grid.innerHTML = "";
       const vis = lista.filter((x) => !t || (x.nombre || "").toLowerCase().includes(t));
-      if (!vis.length) grid.append(h("p", { class: "help" }, lista.length ? "No hay fotos con ese nombre." : "Todavía no hay fotos en la biblioteca. Subilas con «Subir fotos»."));
+      if (!vis.length) grid.append(h("p", { class: "help" }, lista.length ? "No hay nada con ese nombre." : videos ? "Todavía no hay videos en la biblioteca. Subilos con «Subir video»." : "Todavía no hay fotos en la biblioteca. Subilas con «Subir fotos»."));
       vis.forEach((x) => {
         const on = elegidas.includes(x.url);
         grid.append(h("button", { type: "button", class: "biblio-item" + (on ? " activo" : ""), title: x.nombre || "", onclick: () => {
           if (una) { onElegir([x.url]); m.close(); return; }
           const i = elegidas.indexOf(x.url); if (i >= 0) elegidas.splice(i, 1); else elegidas.push(x.url); pintar();
-        } }, h("img", { src: x.url, alt: x.nombre || "" }), on ? h("span", { class: "marca" }, String(elegidas.indexOf(x.url) + 1)) : null, h("small", null, x.nombre || "Sin nombre")));
+        } }, miniBiblio(x), on ? h("span", { class: "marca" }, String(elegidas.indexOf(x.url) + 1)) : null, h("small", null, x.nombre || "Sin nombre")));
       });
       btnOk.textContent = elegidas.length ? "Agregar " + elegidas.length + (elegidas.length === 1 ? " foto" : " fotos") : "Agregar";
       btnOk.disabled = !elegidas.length;
     };
     q.oninput = pintar;
     input.onchange = async () => {
-      const urls = await subirABiblioteca(Array.from(input.files), st);
-      lista = await api("GET", "/api/admin/biblioteca");
+      let urls = [];
+      if (videos) { try { urls = [(await subirVideoConPortada(input.files[0], st)).url]; } catch (e) { toast(e.message, true); st.textContent = ""; } }
+      else urls = await subirABiblioteca(Array.from(input.files), st);
+      lista = deTipo(await api("GET", "/api/admin/biblioteca"));
       if (una && urls.length) { onElegir([urls[0]]); m.close(); return; }
       urls.forEach((u) => { if (!elegidas.includes(u)) elegidas.push(u); });
       pintar();
     };
     if (una) { input.multiple = false; btnOk.style.display = "none"; }
-    const m = modal({ title: una ? "Elegir una foto" : "Elegir de mis fotos", wide: true,
-      body: h("div", null, h("div", { style: "display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap" }, q, h("span", { class: "btn outline sm file-btn" }, "Subir fotos", input), st), grid),
+    const m = modal({ title: videos ? "Elegir de mis videos" : una ? "Elegir una foto" : "Elegir de mis fotos", wide: true,
+      body: h("div", null, h("div", { style: "display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap" }, q, h("span", { class: "btn outline sm file-btn" }, videos ? "Subir video" : "Subir fotos", input), st), grid),
       foot: [h("button", { class: "btn outline", type: "button", onclick: () => m.close() }, "Cancelar"), btnOk] });
     btnOk.onclick = () => { onElegir(elegidas.slice()); m.close(); };
     pintar();
@@ -228,6 +236,7 @@
     if (t === "images") return imagesControl(f, state, set);
     if (t === "talles") return tallesControl(f, state, set);
     if (t === "fotosColor") return fotosColorControl(f, state, set);
+    if (t === "videos") return videosControl(f, state, set);
     // text, number, money, date, email, password, url
     const isNum = t === "number" || t === "money";
     const inp = h("input", {
@@ -279,13 +288,26 @@
   function subirVideo(file, onProgress) {
     return new Promise((resolve, reject) => {
       const x = new XMLHttpRequest();
-      x.open("POST", "/api/admin/upload-video");
+      const nombre = String(file.name || "").replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ");
+      x.open("POST", "/api/admin/upload-video?nombre=" + encodeURIComponent(nombre));
       x.setRequestHeader("Content-Type", "video/mp4");
       x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round(e.loaded / e.total * 100)); };
       x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) { /* nada */ } if (x.status < 300) resolve(j); else reject(new Error(j.error || "No se pudo subir el video")); };
       x.onerror = () => reject(new Error("Se cortó la conexión mientras subía el video"));
       x.send(file);
     });
+  }
+  // Sube el video, le saca una foto de portada y la guarda en la biblioteca junto al video.
+  async function subirVideoConPortada(file, st) {
+    if (file.type && file.type !== "video/mp4") throw new Error("El video tiene que ser MP4");
+    if (file.size > 15 * 1048576) throw new Error("El video pesa " + (file.size / 1048576).toFixed(1) + " MB. El máximo es 15 MB.");
+    const r = await subirVideo(file, (pct) => { if (st) st.textContent = "Subiendo… " + pct + "%"; });
+    if (st) st.textContent = "Preparando la portada…";
+    let poster = "";
+    const dd = await fotoDeVideo(r.url);
+    if (dd) { try { poster = (await api("POST", "/api/admin/upload", { data: dd, nombre: "Portada de video", biblioteca: false })).url; await api("PUT", "/api/admin/biblioteca/poster", { url: r.url, poster }); } catch (e) { /* sin portada */ } }
+    if (st) st.textContent = "";
+    return { url: r.url, poster, mb: r.mb };
   }
   function fotoDeVideo(url) {
     return new Promise((resolve) => {
@@ -330,8 +352,17 @@
           draw(); if (f.onUpload) f.onUpload();
         } catch (e) { toast(e.message, true); st.textContent = ""; }
       };
-      wrap.append(h("div", { style: "display:flex;gap:10px;align-items:center" },
-        h("span", { class: "btn outline sm file-btn" }, url ? "Cambiar video" : "Elegir video MP4", input),
+      const deBiblio = h("button", { type: "button", class: "btn sm", onclick: async () => {
+        const lista = await api("GET", "/api/admin/biblioteca");
+        elegirDeBiblioteca((urls) => {
+          const x = lista.find((y) => y.url === urls[0]) || {};
+          set(urls[0]);
+          if (f.posterKey && !state[f.posterKey] && x.poster) { state[f.posterKey] = x.poster; changed(); }
+          draw();
+        }, true, true);
+      } }, "Elegir de mis videos");
+      wrap.append(h("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" }, deBiblio,
+        h("span", { class: "btn outline sm file-btn" }, "Subir desde la compu", input),
         url ? h("button", { type: "button", class: "link rojo", onclick: () => { set(""); draw(); } }, "Quitar") : null, st));
     };
     draw();
@@ -419,6 +450,43 @@
   }
 
   // Foto de cada color: elegís, entre las fotos del producto, cuál se muestra al tocar ese color en la tienda.
+  // Videos del producto: cada uno con su portada y, si querés, el color al que corresponde.
+  function videosControl(f, state, set) {
+    const wrap = h("div", { class: "videos-prod" });
+    const draw = () => {
+      const vids = (state[f.key] || []).map((x) => Object.assign({}, x));
+      const cols = Array.from(new Set((state.talles || []).map((t) => t.color).filter(Boolean)));
+      wrap.innerHTML = "";
+      vids.forEach((v, i) => {
+        const sel = h("select", { onchange: () => { vids[i].color = sel.value; set(vids); } },
+          h("option", { value: "" }, "Todos los colores"), cols.map((c) => h("option", { value: c, selected: v.color === c }, c)));
+        wrap.append(h("div", { class: "video-fila" },
+          h("video", { src: v.url, poster: v.poster || null, muted: true, loop: true, autoplay: true, playsinline: true }),
+          h("div", { style: "display:flex;flex-direction:column;gap:6px" }, h("span", { class: "peq" }, "Color de este video"), sel,
+            h("button", { type: "button", class: "link rojo", style: "align-self:flex-start", onclick: () => { vids.splice(i, 1); set(vids); draw(); } }, "Quitar video"))));
+      });
+      const input = h("input", { type: "file", accept: "video/mp4" });
+      const st = h("span", { class: "subiendo" });
+      input.onchange = async () => {
+        const file = input.files[0]; if (!file) return;
+        try { const r = await subirVideoConPortada(file, st); vids.push({ url: r.url, poster: r.poster, color: "" }); set(vids); toast("Video subido (" + r.mb + " MB)"); draw(); }
+        catch (e) { toast(e.message, true); st.textContent = ""; }
+      };
+      const deBiblio = h("button", { type: "button", class: "btn sm", onclick: async () => {
+        const lista = await api("GET", "/api/admin/biblioteca");
+        elegirDeBiblioteca((urls) => {
+          urls.forEach((u) => { if (!vids.some((v) => v.url === u)) { const x = lista.find((y) => y.url === u) || {}; vids.push({ url: u, poster: x.poster || "", color: "" }); } });
+          set(vids); draw();
+        }, false, true);
+      } }, "Elegir de mis videos");
+      wrap.append(h("div", { style: "display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap" }, deBiblio, h("span", { class: "btn outline sm file-btn" }, "Subir desde la compu", input), st));
+    };
+    let last = "";
+    wrap.refresh = (st) => { const k = JSON.stringify((st.talles || []).map((t) => t.color)); if (k !== last) { last = k; draw(); } };
+    draw();
+    return wrap;
+  }
+
   function fotosColorControl(f, state, set) {
     const wrap = h("div", { class: "fotos-color" });
     const draw = () => {
@@ -1031,6 +1099,7 @@
       { key: "controlStock", label: "Controlar stock (descuenta al vender y avisa \"Sin stock\")", type: "checkbox", full: true },
       { key: "talles", label: "Talles y colores", type: "talles", full: true, sizes, colors },
       { key: "fotosColor", label: "Foto de cada color", type: "fotosColor", full: true, help: "Al tocar un color en la tienda, la foto grande cambia a la que elijas acá." },
+      { key: "videos", label: "Videos (opcional)", type: "videos", full: true, help: "Ej.: la prenda puesta, en movimiento. Se ven en la tienda junto a las fotos, pasando como un carrusel. Si le ponés un color, aparece después de la foto de ese color. MP4, ideal 10 a 20 segundos y menos de 5 MB." },
       { key: "stock", label: "Cantidad (unidades)", type: "number", min: 0, show: (v) => !(v.talles && v.talles.length) },
       { key: "publicado", label: "Publicado en la tienda", type: "checkbox", auto: true },
       { key: "destacado", label: "Destacado", type: "checkbox", auto: true },
@@ -1173,9 +1242,9 @@
 
   // ---------------------------------------------------------- Fotos (biblioteca)
   PAGES.fotos = async (c) => {
-    const input = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", multiple: true });
+    const input = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif,video/mp4", multiple: true });
     const st = h("span", { class: "subiendo" });
-    c.append(pageHead("Fotos", "Tu biblioteca de fotos. Subilas todas juntas acá (podés marcar varias a la vez) y después, al cargar un producto, tocá «Elegir de mis fotos» para usarlas sin buscarlas en la compu.",
+    c.append(pageHead("Fotos y videos", "Tu biblioteca. Subí fotos y videos MP4 todos juntos acá (podés marcar varios a la vez) y después, en productos, categorías o banners, tocá «Elegir de mis fotos» o «Elegir de mis videos» para usarlos sin buscarlos en la compu.",
       h("div", { style: "display:flex;gap:10px;align-items:center" }, st, h("span", { class: "btn file-btn" }, "Subir fotos", input))));
     const q = h("input", { type: "search", placeholder: "Buscar por nombre…", style: "max-width:320px;margin-bottom:12px" });
     const grid = h("div", { class: "biblio-grid" });
@@ -1187,7 +1256,7 @@
       const vis = lista.filter((x) => !t || (x.nombre || "").toLowerCase().includes(t));
       if (!vis.length) grid.append(h("p", { class: "help" }, lista.length ? "No hay fotos con ese nombre." : "Todavía no subiste fotos. Tocá «Subir fotos» y elegí todas las que quieras de la carpeta de tu compu."));
       vis.forEach((x) => grid.append(h("div", { class: "biblio-item" },
-        h("img", { src: x.url, alt: x.nombre || "" }),
+        miniBiblio(x),
         h("small", null, x.nombre || "Sin nombre"),
         h("small", { class: "peq" }, x.usos ? "En " + x.usos + (x.usos === 1 ? " producto" : " productos") : "Sin usar"),
         h("button", { type: "button", class: "link rojo", onclick: async () => {
@@ -1197,7 +1266,17 @@
     };
     const cargar = async () => { lista = await api("GET", "/api/admin/biblioteca"); pintar(); };
     q.oninput = pintar;
-    input.onchange = async () => { const urls = await subirABiblioteca(Array.from(input.files), st); input.value = ""; if (urls.length) toast(urls.length + (urls.length === 1 ? " foto subida" : " fotos subidas")); await cargar(); };
+    input.onchange = async () => {
+      const files = Array.from(input.files); input.value = "";
+      const vids = files.filter((x) => x.type === "video/mp4" || /\.mp4$/i.test(x.name)), imgs = files.filter((x) => !vids.includes(x));
+      let n = (await subirABiblioteca(imgs, st)).length;
+      for (let i = 0; i < vids.length; i++) {
+        try { await subirVideoConPortada(vids[i], st); n++; } catch (e) { toast(vids[i].name + ": " + e.message, true); }
+      }
+      st.textContent = "";
+      if (n) toast(n === 1 ? "1 archivo subido" : n + " archivos subidos");
+      await cargar();
+    };
     await cargar();
   };
 

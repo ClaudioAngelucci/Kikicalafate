@@ -605,8 +605,10 @@
     var d = document.createElement("div");
     d.innerHTML = '<a class="volver" href="' + (c ? "/productos?categoria=" + encodeURIComponent(c.slug) : "/productos") + '">← ' + esc(c ? c.nombre : "Catálogo") + "</a>" +
       '<div class="detalle"><div class="det-galeria">' +
-        (fotos.length > 1 ? '<div class="miniaturas">' + fotos.map(function (f, i) { return '<button type="button" class="' + (i === 0 ? "activa" : "") + '" aria-label="Foto ' + (i + 1) + '">' + imgHtml(f, p.nombre) + "</button>"; }).join("") + "</div>" : "") +
-        '<div class="galeria-principal">' + imgHtml(fotos[0], p.nombre) + "</div></div>" +
+        '<div class="miniaturas"></div>' +
+        '<div class="galeria-principal"><div class="gal-slide"></div>' +
+          '<button type="button" class="gal-flecha gal-prev" aria-label="Anterior">‹</button><button type="button" class="gal-flecha gal-next" aria-label="Siguiente">›</button>' +
+          '<div class="gal-puntos"></div></div></div>' +
       '<div class="det-info">' +
         "<h1>" + esc(p.nombre) + "</h1>" + (p.codigo ? '<div class="codigo">Código ' + esc(p.codigo) + "</div>" : "") +
         '<div class="detalle-precio">' + precio(p.precio) + (enOferta(p) ? "<del>" + precio(p.precioAnterior) + "</del>" : "") + "</div>" +
@@ -624,6 +626,66 @@
       (p.descripcion ? '<div class="descripcion texto-libre"><h2>Descripción</h2>' + formato(p.descripcion) + "</div>" : "") +
       "</div>";
     var talle = tals.length === 1 ? tals[0] : "", color = cols.length === 1 ? cols[0] : "", cant = 1;
+    // Galería tipo carrusel: fotos y videos. El video de un color va justo después de la foto de ese color
+    // y, con un color elegido, solo se ven los videos de ese color (y los que no tienen color).
+    var galeria = (function () {
+      var fc = p.fotosColor || {}, vids = p.videos || [], slides = [], actual = 0;
+      var cont = d.querySelector(".galeria-principal"), caja = cont.querySelector(".gal-slide"), minis = d.querySelector(".miniaturas");
+      var armar = function () {
+        slides = fotos.map(function (f) { return { tipo: "img", src: f }; });
+        vids.forEach(function (v) {
+          if (color && v.color && v.color !== color) return;
+          var s = { tipo: "video", src: v.url, poster: v.poster || "", color: v.color || "" };
+          var i = v.color && fc[v.color] ? slides.map(function (x) { return x.src; }).indexOf(fc[v.color]) : -1;
+          if (i >= 0) slides.splice(i + 1, 0, s); else slides.push(s);
+        });
+      };
+      var ir = function (i) {
+        if (!slides.length) return;
+        actual = (i + slides.length) % slides.length;
+        var s = slides[actual];
+        caja.innerHTML = s.tipo === "video"
+          ? '<video src="' + esc(safeUrl(s.src)) + '"' + (s.poster ? ' poster="' + esc(safeUrl(s.poster)) + '"' : "") + ' controls muted loop playsinline autoplay preload="metadata"></video>'
+          : imgHtml(s.src, p.nombre);
+        var vv = caja.querySelector("video"); if (vv) { vv.muted = true; var pr = vv.play(); if (pr && pr.catch) pr.catch(function () {}); }
+        minis.querySelectorAll("button").forEach(function (b, k) { b.classList.toggle("activa", k === actual); });
+        cont.querySelectorAll(".gal-puntos span").forEach(function (b, k) { b.classList.toggle("on", k === actual); });
+      };
+      var render = function () {
+        armar();
+        var varias = slides.length > 1;
+        minis.innerHTML = varias ? slides.map(function (s, i) {
+          return '<button type="button" aria-label="' + (s.tipo === "video" ? "Video" : "Foto " + (i + 1)) + '">' +
+            (s.tipo === "video" ? (s.poster ? imgHtml(s.poster, "Video") : '<span class="mini-video"></span>') + '<span class="play">▶</span>' : imgHtml(s.src, p.nombre)) + "</button>";
+        }).join("") : "";
+        minis.style.display = varias ? "" : "none";
+        cont.querySelectorAll(".gal-flecha").forEach(function (b) { b.style.display = varias ? "" : "none"; });
+        cont.querySelector(".gal-puntos").innerHTML = varias ? slides.map(function () { return "<span></span>"; }).join("") : "";
+        minis.querySelectorAll("button").forEach(function (b, i) { b.onclick = function () {
+          // Tocar la foto de un color elige ese color.
+          var s = slides[i], col = s.tipo === "img" ? Object.keys(fc).filter(function (k) { return fc[k] === s.src && cols.indexOf(k) >= 0; })[0] : null;
+          if (col && col !== color) { var cb = d.querySelector('[data-color="' + col.replace(/"/g, "") + '"]'); if (cb) { cb.click(); return; } }
+          ir(i);
+        }; });
+        ir(Math.min(actual, slides.length - 1));
+      };
+      cont.querySelector(".gal-prev").onclick = function () { ir(actual - 1); };
+      cont.querySelector(".gal-next").onclick = function () { ir(actual + 1); };
+      var x0 = null;
+      cont.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+      cont.addEventListener("touchend", function (e) {
+        if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null;
+        if (Math.abs(dx) > 40) ir(actual + (dx < 0 ? 1 : -1));
+      });
+      return {
+        render: render,
+        colorElegido: function () {
+          render();
+          var i = fc[color] ? slides.map(function (x) { return x.src; }).indexOf(fc[color]) : -1;
+          if (i >= 0) ir(i); else ir(0);
+        }
+      };
+    })();
     var maxCant = function () { var x = varDe(p, talle, color); return x && x.stock != null ? Math.max(1, x.stock) : 99; };
     var pintarCant = function () { cant = Math.max(1, Math.min(cant, maxCant())); var c = d.querySelector("#cant-detalle"); if (c) c.textContent = cant; };
     var pintar = function () {
@@ -659,25 +721,11 @@
     d.querySelectorAll("[data-talle]").forEach(function (b) { b.onclick = function () { talle = b.dataset.talle; pintar(); }; });
     d.querySelectorAll("[data-color]").forEach(function (b) { b.onclick = function () {
       color = b.dataset.color; pintar();
-      // Si ese color tiene su foto, se muestra en grande (y se marca la miniatura si está entre las fotos).
-      var fc = (p.fotosColor || {})[color];
-      if (fc) {
-        d.querySelector(".galeria-principal").innerHTML = imgHtml(fc, p.nombre + " " + color);
-        d.querySelectorAll(".miniaturas button").forEach(function (x, k) { x.classList.toggle("activa", fotos[k] === fc); });
-      }
+      galeria.colorElegido();
     }; });
     pintar();
     if (color && (p.fotosColor || {})[color]) setTimeout(function () { var b = d.querySelector('[data-color="' + color.replace(/"/g, "") + '"]'); if (b) b.click(); }, 0);
-    var mini = d.querySelectorAll(".miniaturas button");
-    mini.forEach(function (b, i) {
-      b.onclick = function () {
-        // Si la foto es la de un color, tocarla elige ese color.
-        var fc = p.fotosColor || {}, col = Object.keys(fc).filter(function (k) { return fc[k] === fotos[i] && cols.indexOf(k) >= 0; })[0];
-        if (col) { var cb = d.querySelector('[data-color="' + col.replace(/"/g, "") + '"]'); if (cb) { cb.click(); return; } }
-        d.querySelector(".galeria-principal").innerHTML = imgHtml(fotos[i], p.nombre);
-        mini.forEach(function (x) { x.classList.remove("activa"); }); b.classList.add("activa");
-      };
-    });
+    galeria.render();
     d.querySelector("#agregar-detalle").onclick = function () {
       if (tals.length && !talle) { aviso("Elegí un talle"); return; }
       if (cols.length && !color) { aviso("Elegí un color"); return; }

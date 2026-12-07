@@ -120,7 +120,7 @@ function audit(user, accion, detalle) {
 const SCHEMAS = {
   products: {
     codigo: "s", nombre: "s", descripcion: "t", categoriaId: "s", precio: "n", precioAnterior: "nn",
-    talles: "talles", controlStock: "b", stock: "n", fotos: "list", fotosColor: "fotosColor", publicado: "b", destacado: "b", nuevo: "b", orden: "n"
+    talles: "talles", controlStock: "b", stock: "n", fotos: "list", fotosColor: "fotosColor", videos: "videos", publicado: "b", destacado: "b", nuevo: "b", orden: "n"
   },
   categories: { nombre: "s", slug: "s", parentId: "s", imagen: "s", visible: "b", destacada: "b", orden: "n" },
   sizes: { nombre: "s", orden: "n" },
@@ -190,6 +190,15 @@ function cleanValue(type, v) {
           stock: Math.max(0, Math.floor(Number(t && t.stock) || 0)), precio: pr };
       }).filter((t) => (t.nombre || t.color) && !seen.has(t.nombre + "|" + t.color) && seen.add(t.nombre + "|" + t.color)).slice(0, 300);
     }
+    case "videos": {
+      // [{ url: "/uploads/x.mp4", poster: "/uploads/x.jpg", color: "Negro" }]: videos del producto (color opcional).
+      if (!Array.isArray(v)) return [];
+      return v.map((x) => ({
+        url: String((x && x.url) || "").trim().slice(0, 300),
+        poster: String((x && x.poster) || "").trim().slice(0, 300),
+        color: String((x && x.color) || "").trim().slice(0, 40)
+      })).filter((x) => /^\/uploads\/[A-Za-z0-9._-]+\.mp4$/.test(x.url)).slice(0, 12);
+    }
     case "fotosColor": {
       // { "Negro": "/uploads/...jpg", "Gris": "..." }: la foto que se muestra al elegir cada color.
       const o = {};
@@ -212,7 +221,7 @@ function defaultsFor(schema) {
   const o = {};
   for (const [k, t] of Object.entries(schema)) {
     if (Array.isArray(t)) o[k] = t[0];
-    else o[k] = { s: "", t: "", n: 0, nn: null, b: false, d: "", list: [], talles: [], fotosColor: {}, c: "#000000" }[t];
+    else o[k] = { s: "", t: "", n: 0, nn: null, b: false, d: "", list: [], talles: [], fotosColor: {}, videos: [], c: "#000000" }[t];
   }
   return o;
 }
@@ -385,7 +394,7 @@ function publicSiteCompleto() {
       const sinStock = p.controlStock && (talles.length ? !talles.some((t) => t.disponible) : !(p.stock > 0));
       return {
         id: p.id, codigo: p.codigo, nombre: p.nombre, descripcion: p.descripcion, categoriaId: p.categoriaId,
-        precio: p.precio, precioAnterior: p.precioAnterior, talles, sinStock, fotos: p.fotos || [], fotosColor: p.fotosColor || {},
+        precio: p.precio, precioAnterior: p.precioAnterior, talles, sinStock, fotos: p.fotos || [], fotosColor: p.fotosColor || {}, videos: p.videos || [],
         destacado: p.destacado, nuevo: p.nuevo
       };
     }),
@@ -687,6 +696,9 @@ async function adminApi(req, res, pathname) {
     if (buf.length < 1000 || buf.slice(4, 8).toString("latin1") !== "ftyp") throw new HttpError(400, "El archivo no es un video MP4 válido");
     const name = Date.now().toString(36) + "-" + crypto.randomBytes(6).toString("hex") + ".mp4";
     fs.writeFileSync(path.join(UPLOAD_DIR, name), buf);
+    // También queda en la biblioteca (Catálogo → Fotos), con su portada si la mandan después.
+    let nombreVideo = ""; try { nombreVideo = String(new URL(req.url, "http://x").searchParams.get("nombre") || "").trim().slice(0, 120); } catch (e) { /* sin nombre */ }
+    db.fotos.unshift({ id: newId(), url: "/uploads/" + name, nombre: nombreVideo, tipo: "video", poster: "", fecha: new Date().toISOString() });
     audit(user, "Subió un video", name + " · " + (buf.length / 1048576).toFixed(1) + " MB"); saveDb();
     return json(res, 201, { url: "/uploads/" + name, mb: +(buf.length / 1048576).toFixed(2) });
   }
@@ -733,10 +745,16 @@ async function adminApi(req, res, pathname) {
 
   // --- biblioteca de fotos: lista y borrado
   if (col === "biblioteca") {
-    const usadas = () => { const m = {}; db.products.forEach((p) => (p.fotos || []).forEach((u) => { m[u] = (m[u] || 0) + 1; })); return m; };
+    const usadas = () => { const m = {}; db.products.forEach((p) => [...(p.fotos || []), ...(p.videos || []).map((v) => v.url)].forEach((u) => { m[u] = (m[u] || 0) + 1; })); return m; };
     if (req.method === "GET" && !parts[1]) {
       const m = usadas();
       return json(res, 200, db.fotos.map((x) => Object.assign({}, x, { usos: m[x.url] || 0 })));
+    }
+    if (req.method === "PUT" && parts[1] === "poster") {
+      const b = await readBody(req);
+      const x = db.fotos.find((y) => y.url === b.url);
+      if (x && /^\/uploads\/[A-Za-z0-9._-]+$/.test(String(b.poster || ""))) { x.poster = b.poster; saveDb(); }
+      return json(res, 200, { ok: true });
     }
     if (req.method === "DELETE" && parts[1]) {
       const x = db.fotos.find((y) => y.id === parts[1]);

@@ -297,3 +297,17 @@ footer .copy { margin-top: 18px; color: var(--dorado); font-size: 13px; white-sp
 .opcion small { font-size: 11px; line-height: 1.2; text-align: center; color: var(--texto2); }
 .opcion .op-nombre { color: var(--texto); }
 .opcion .op-cant:empty { display: none; }
+
+/* Carrusel de fotos y videos del producto */
+.galeria-principal { position: relative; touch-action: pan-y; }
+.galeria-principal .gal-slide { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+.galeria-principal .gal-slide img, .galeria-principal .gal-slide video { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
+.gal-flecha { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(0,0,0,.45); color: #fff; font-size: 26px; line-height: 1; cursor: pointer; z-index: 2; }
+.gal-prev { left: 10px; } .gal-next { right: 10px; }
+.gal-puntos { position: absolute; bottom: 10px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; z-index: 2; pointer-events: none; }
+.gal-puntos span { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.5); }
+.gal-puntos span.on { background: #fff; }
+.miniaturas button { position: relative; }
+.miniaturas .play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 18px; background: rgba(0,0,0,.35); }
+.miniaturas .mini-video { display: block; width: 100%; height: 100%; background: #222; }
+@media (min-width: 900px) { .gal-puntos { display: none; } }
