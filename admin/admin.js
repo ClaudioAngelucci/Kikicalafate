@@ -113,7 +113,8 @@
   async function uploadFile(file, biblioteca) {
     const data = await fileToDataUrl(file);
     const nombre = String(file.name || "").replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ");
-    const r = await api("POST", "/api/admin/upload", { data, nombre, biblioteca: !!biblioteca });
+    // Todo lo que se sube queda también en la biblioteca (Catálogo → Fotos).
+    const r = await api("POST", "/api/admin/upload", { data, nombre, biblioteca: biblioteca !== false });
     return r.url;
   }
   // Sube varias fotos a la biblioteca (Catálogo → Fotos), mostrando el avance.
@@ -127,7 +128,7 @@
     return urls;
   }
   // Ventana para elegir fotos de la biblioteca (se pueden marcar varias).
-  async function elegirDeBiblioteca(onElegir) {
+  async function elegirDeBiblioteca(onElegir, una) {
     let lista = await api("GET", "/api/admin/biblioteca");
     const elegidas = [];
     const q = h("input", { type: "search", placeholder: "Buscar por nombre…", style: "flex:1;min-width:160px" });
@@ -143,6 +144,7 @@
       vis.forEach((x) => {
         const on = elegidas.includes(x.url);
         grid.append(h("button", { type: "button", class: "biblio-item" + (on ? " activo" : ""), title: x.nombre || "", onclick: () => {
+          if (una) { onElegir([x.url]); m.close(); return; }
           const i = elegidas.indexOf(x.url); if (i >= 0) elegidas.splice(i, 1); else elegidas.push(x.url); pintar();
         } }, h("img", { src: x.url, alt: x.nombre || "" }), on ? h("span", { class: "marca" }, String(elegidas.indexOf(x.url) + 1)) : null, h("small", null, x.nombre || "Sin nombre")));
       });
@@ -153,10 +155,12 @@
     input.onchange = async () => {
       const urls = await subirABiblioteca(Array.from(input.files), st);
       lista = await api("GET", "/api/admin/biblioteca");
+      if (una && urls.length) { onElegir([urls[0]]); m.close(); return; }
       urls.forEach((u) => { if (!elegidas.includes(u)) elegidas.push(u); });
       pintar();
     };
-    const m = modal({ title: "Elegir de mis fotos", wide: true,
+    if (una) { input.multiple = false; btnOk.style.display = "none"; }
+    const m = modal({ title: una ? "Elegir una foto" : "Elegir de mis fotos", wide: true,
       body: h("div", null, h("div", { style: "display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap" }, q, h("span", { class: "btn outline sm file-btn" }, "Subir fotos", input), st), grid),
       foot: [h("button", { class: "btn outline", type: "button", onclick: () => m.close() }, "Cancelar"), btnOk] });
     btnOk.onclick = () => { onElegir(elegidas.slice()); m.close(); };
@@ -254,14 +258,15 @@
       const url = state[f.key];
       if (url) wrap.append(h("img", { class: "thumb", src: url, alt: "" }));
       const input = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif" });
-      const btn = h("span", { class: "btn outline sm file-btn" }, url ? "Cambiar" : "Elegir imagen", input);
+      const btn = h("span", { class: "btn outline sm file-btn" }, "Subir desde la compu", input);
       input.onchange = async () => {
         if (!input.files[0]) return;
         const st = h("span", { class: "subiendo" }, "Subiendo…"); wrap.append(st);
         try { const u = await uploadFile(input.files[0]); set(u); draw(); }
         catch (e) { toast(e.message, true); st.remove(); }
       };
-      wrap.append(btn);
+      const deBiblio = h("button", { type: "button", class: "btn sm", onclick: () => elegirDeBiblioteca((urls) => { set(urls[0]); draw(); }, true) }, "Elegir de mis fotos");
+      wrap.append(deBiblio, btn);
       if (url) wrap.append(h("button", { type: "button", class: "link rojo", onclick: () => { set(""); draw(); } }, "Quitar"));
       wrap.dataset.url = url || "";
     };
@@ -319,7 +324,7 @@
           if (f.posterKey && !state[f.posterKey]) {
             st.textContent = "Sacando una foto del video para la portada…";
             const d = await fotoDeVideo(r.url);
-            if (d) { try { const up = await api("POST", "/api/admin/upload", { data: d }); state[f.posterKey] = up.url; changed(); } catch (e) { /* sin foto */ } }
+            if (d) { try { const up = await api("POST", "/api/admin/upload", { data: d, nombre: "Portada de video", biblioteca: true }); state[f.posterKey] = up.url; changed(); } catch (e) { /* sin foto */ } }
           }
           toast("Video subido (" + r.mb + " MB)");
           draw(); if (f.onUpload) f.onUpload();

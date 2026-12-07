@@ -68,6 +68,7 @@ function loadDb() {
     console.log("[kiki] Base de datos nueva creada con los datos iniciales en " + DB_FILE);
   }
   if (!Array.isArray(db.fotos)) db.fotos = []; // biblioteca de fotos del panel (Catálogo → Fotos)
+  if (!db.fotosImportadas) { importarFotosABiblioteca(); db.fotosImportadas = true; }
   if (!Array.isArray(db.colors)) db.colors = seed(newId).colors; // colores para las variantes (agregado después)
   const base = seed(() => "x");
   for (const k of Object.keys(base)) if (db[k] === undefined) db[k] = base[k];
@@ -347,6 +348,23 @@ function activeByDate(b) {
 }
 const byOrden = (a, b) => (a.orden || 0) - (b.orden || 0);
 // Si está activado "Ocultar productos sin stock", los agotados no se muestran en la tienda.
+// Una sola vez: pasa a la biblioteca todas las fotos que ya usa la tienda (productos, categorías, banners, etc.).
+function importarFotosABiblioteca() {
+  const ya = new Set(db.fotos.map((x) => x.url));
+  const nombres = {};
+  (db.products || []).forEach((p) => {
+    (p.fotos || []).forEach((u) => { nombres[u] = nombres[u] || p.nombre; });
+    Object.entries(p.fotosColor || {}).forEach(([c, u]) => { nombres[u] = p.nombre + " " + c.toLowerCase(); });
+  });
+  (db.categories || []).forEach((c) => { if (c.imagen) nombres[c.imagen] = nombres[c.imagen] || "Categoría " + c.nombre; });
+  const todo = JSON.stringify(Object.assign({}, db, { fotos: [], sessions: [], audit: [] }));
+  const vistas = new Set(todo.match(/\/uploads\/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp|gif)/g) || []);
+  vistas.forEach((u) => {
+    if (ya.has(u) || !fs.existsSync(path.join(UPLOAD_DIR, path.basename(u)))) return;
+    db.fotos.push({ id: newId(), url: u, nombre: nombres[u] || "", fecha: new Date().toISOString() });
+  });
+}
+
 function publicSite() {
   const site = publicSiteCompleto();
   if (db.settings.ocultarSinStock) site.products = site.products.filter((p) => !p.sinStock);
