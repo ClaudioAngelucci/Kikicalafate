@@ -5,6 +5,9 @@
   "use strict";
   if (window.__fondoPatagonia) return;
   window.__fondoPatagonia = true;
+  // Variante "según la hora": el cielo cambia solo (amanecer, día, atardecer y noche) con la hora del visitante.
+  var guion = document.currentScript;
+  var SEGUN_HORA = !!(guion && guion.dataset.variante === "hora");
 
   var canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
@@ -23,11 +26,69 @@
     var n = parseInt(hex.slice(0, 6), 16);
     return isNaN(n) ? [212, 175, 55] : [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   }
-  var ORO, AZUL, FONDO;
+  var ORO, AZUL, FONDO, CIELO = null;
+  // Momentos del día: [hora, cielo arriba, cielo en el horizonte, color de líneas y puntos, estrellas 0 a 1, sol 0 a 1]
+  var MOMENTOS = [
+    [0, "#02040c", "#0a1a3f", "#d4af37", 1, 0],
+    [5, "#02040c", "#0d1d45", "#d4af37", 1, 0],
+    [6.5, "#24306a", "#f08a4b", "#ffd27a", .35, .5],
+    [8, "#1d4ed8", "#7cb8f0", "#fff2c9", 0, 1],
+    [13, "#1e40af", "#5b9df0", "#fff2c9", 0, 1],
+    [18.5, "#1e3a8a", "#f4a259", "#ffe0a3", 0, 1],
+    [20.3, "#3b1d6e", "#f2643b", "#ffc46b", .2, .4],
+    [21.5, "#0b1033", "#2a2160", "#d4af37", .8, 0],
+    [23, "#02040c", "#0a1a3f", "#d4af37", 1, 0],
+    [24, "#02040c", "#0a1a3f", "#d4af37", 1, 0]
+  ];
+  function horaActual() {
+    var q = /[?&]hora=([0-9.]+)/.exec(location.search); // para probar: ?hora=19.5
+    if (q) return Math.min(23.99, parseFloat(q[1]));
+    var d = new Date(); return d.getHours() + d.getMinutes() / 60;
+  }
+  function calcularCielo() {
+    var h = horaActual(), i = 0;
+    while (i < MOMENTOS.length - 2 && MOMENTOS[i + 1][0] <= h) i++;
+    var A = MOMENTOS[i], B = MOMENTOS[i + 1], t = (h - A[0]) / (B[0] - A[0] || 1);
+    t = t * t * (3 - 2 * t); // transición suave
+    var arriba = mezcla(rgb(A[1]), rgb(B[1]), t), horizonte = mezcla(rgb(A[2]), rgb(B[2]), t);
+    return { hora: h, arriba: arriba, horizonte: horizonte, linea: mezcla(rgb(A[3]), rgb(B[3]), t), estrellas: A[4] + (B[4] - A[4]) * t, sol: A[5] + (B[5] - A[5]) * t };
+  }
   function leerColores() {
     ORO = rgb(cssVar("--dorado", "#d4af37"));
     AZUL = rgb(cssVar("--azul", "#001a4d"));
     FONDO = rgb(cssVar("--fondo", "#000000"));
+    if (SEGUN_HORA) {
+      CIELO = calcularCielo();
+      ORO = CIELO.linea;
+      AZUL = CIELO.horizonte;
+      FONDO = mezcla(CIELO.arriba, [0, 0, 0], .62);
+    }
+  }
+  // Cielo, sol (de día) y luna (de noche) detrás de la cordillera.
+  function dibujarCielo() {
+    var g = ctx.createLinearGradient(0, 0, 0, H * .75);
+    g.addColorStop(0, c(CIELO.arriba, 1)); g.addColorStop(1, c(CIELO.horizonte, 1));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    var h = CIELO.hora;
+    if (CIELO.sol > 0.02) {
+      // el sol sale a las 6 por la izquierda y se pone a las 20:30 por la derecha
+      var k = Math.min(1, Math.max(0, (h - 6) / 14.5));
+      var sx = W * (.08 + .84 * k), sy = H * (.62 - .48 * Math.sin(Math.PI * k));
+      var r = Math.max(22, Math.min(W, H) * .045);
+      var col = mezcla([255, 236, 170], [255, 150, 80], 1 - Math.sin(Math.PI * k));
+      var gs = ctx.createRadialGradient(sx, sy, 0, sx, sy, r * 4);
+      gs.addColorStop(0, c(col, .55 * CIELO.sol)); gs.addColorStop(1, c(col, 0));
+      ctx.fillStyle = gs; ctx.beginPath(); ctx.arc(sx, sy, r * 4, 0, 6.283); ctx.fill();
+      ctx.fillStyle = c(col, .95 * CIELO.sol); ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.283); ctx.fill();
+    }
+    if (CIELO.estrellas > 0.3) {
+      var mx = W * .82, my = H * .16, mr = Math.max(14, Math.min(W, H) * .028), a = (CIELO.estrellas - .3) / .7;
+      var gm = ctx.createRadialGradient(mx, my, 0, mx, my, mr * 3.5);
+      gm.addColorStop(0, c([230, 236, 255], .25 * a)); gm.addColorStop(1, c([230, 236, 255], 0));
+      ctx.fillStyle = gm; ctx.beginPath(); ctx.arc(mx, my, mr * 3.5, 0, 6.283); ctx.fill();
+      ctx.fillStyle = c([240, 242, 255], .9 * a); ctx.beginPath(); ctx.arc(mx, my, mr, 0, 6.283); ctx.fill();
+      ctx.fillStyle = c(CIELO.arriba, .95 * a); ctx.beginPath(); ctx.arc(mx + mr * .45, my - mr * .2, mr * .9, 0, 6.283); ctx.fill(); // luna creciente
+    }
   }
   function c(col, a) { return "rgba(" + col[0] + "," + col[1] + "," + col[2] + "," + a + ")"; }
   function mezcla(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t].map(Math.round); }
@@ -152,9 +213,11 @@
 
   function frame(t) {
     ctx.clearRect(0, 0, W, H);
+    if (SEGUN_HORA) dibujarCielo();
     // estrellas que titilan
-    estrellas.forEach(function (s) {
-      var a = reduce ? .5 : .25 + .35 * (1 + Math.sin(t * .001 * s.v + s.f)) / 2;
+    var brilloEstrellas = SEGUN_HORA ? CIELO.estrellas : 1;
+    if (brilloEstrellas > 0.02) estrellas.forEach(function (s) {
+      var a = (reduce ? .5 : .25 + .35 * (1 + Math.sin(t * .001 * s.v + s.f)) / 2) * brilloEstrellas;
       ctx.fillStyle = c([255, 255, 255], a);
       ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
     });
@@ -221,6 +284,8 @@
   document.addEventListener("visibilitychange", function () { if (document.hidden) parar(); else arrancar(); });
   window.fondoPatagoniaColores = function () { leerColores(); if (reduce) frame(0); };
 
+  // Cada minuto se actualiza el color del cielo según la hora.
+  if (SEGUN_HORA) setInterval(function () { leerColores(); if (reduce) frame(0); }, 60000);
   medir();
   arrancar();
 })();

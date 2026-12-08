@@ -83,12 +83,13 @@
       document.head.appendChild(l);
     }
     document.body.classList.toggle("degradado", d.degradado !== false);
-    var archivosFondo = { patagonia: "/fondo-patagonia.js", glaciar: "/fondo-glaciar.js", logo: "/fondo-logo.js", fitness: "/fondo-fitness.js", probador: "/fondo-fitness.js" };
+    var archivosFondo = { patagonia: "/fondo-patagonia.js", "patagonia-hora": "/fondo-patagonia.js", glaciar: "/fondo-glaciar.js", logo: "/fondo-logo.js", fitness: "/fondo-fitness.js", probador: "/fondo-fitness.js" };
     if (d.videoFondo || d.videoFondoCelular) { videoDeFondo(d); return; } // el video de fondo reemplaza a los fondos animados
     if (archivosFondo[d.fondoAnimado]) {
       var sc = document.createElement("script");
       sc.src = archivosFondo[d.fondoAnimado];
       if (d.fondoAnimado === "probador") sc.dataset.variante = "probador";
+      if (d.fondoAnimado === "patagonia-hora") sc.dataset.variante = "hora";
       document.body.appendChild(sc);
     }
     if (d.fondoImagen) document.body.style.backgroundImage = (d.degradado !== false ? "linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,.6)), " : "") + 'url("' + encodeURI(d.fondoImagen) + '")';

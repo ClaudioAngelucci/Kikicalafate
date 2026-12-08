@@ -156,7 +156,7 @@ const SETTINGS_SCHEMA = {
 const DESIGN_SCHEMA = {
   fondo: "c", superficie: "c", texto: "c", textoSecundario: "c", principal: "c", textoBoton: "c", crema: "c",
   borde: "c", acento: "c", ofertas: "c", nuevo: "c", whatsapp: "c", fuenteTitulos: "s", fuenteTexto: "s",
-  degradado: "b", fondoImagen: "s", fondoAnimado: ["ninguno", "patagonia", "fitness", "probador", "glaciar", "logo"],
+  degradado: "b", fondoImagen: "s", fondoAnimado: ["ninguno", "patagonia", "patagonia-hora", "fitness", "probador", "glaciar", "logo"],
   videoFondo: "s", videoFondoCelular: "s", videoFondoPoster: "s", videoFondoOscurecer: "n", radio: "n", anchoMaximo: "n", columnas: "n"
 };
 
