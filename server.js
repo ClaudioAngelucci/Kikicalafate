@@ -377,6 +377,11 @@ function importarFotosABiblioteca() {
 function publicSite() {
   const site = publicSiteCompleto();
   if (db.settings.ocultarSinStock) site.products = site.products.filter((p) => !p.sinStock);
+  // Las categorías sin productos a la vista (ni en sus subcategorías) no se muestran en la tienda.
+  const conProductos = new Set(site.products.map((p) => p.categoriaId));
+  let cambio = true;
+  while (cambio) { cambio = false; site.categories.forEach((c) => { if (c.parentId && conProductos.has(c.id) && !conProductos.has(c.parentId)) { conProductos.add(c.parentId); cambio = true; } }); }
+  site.categories = site.categories.filter((c) => conProductos.has(c.id));
   return site;
 }
 function publicSiteCompleto() {
