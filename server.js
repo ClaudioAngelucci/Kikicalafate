@@ -418,6 +418,8 @@ function publicSiteCompleto() {
 function escHtml(s) {
   return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+// Cambia con cada publicación: obliga al navegador a bajar la versión nueva del panel y de la tienda.
+const VERSION_ARCHIVOS = Date.now().toString(36);
 function renderStore() {
   const tpl = fs.readFileSync(path.join(PUBLIC_DIR, "index.html"), "utf8");
   const site = publicSite();
@@ -426,7 +428,9 @@ function renderStore() {
     .replace("<!--TITLE-->", escHtml(site.settings.seoTitulo || site.settings.nombreTienda))
     .replace("<!--DESCRIPTION-->", escHtml(site.settings.seoDescripcion))
     .replace("<!--FAVICON-->", escHtml(site.settings.favicon || site.settings.logo))
-    .replace("<!--SITE_DATA-->", "<script>window.__SITE__=" + json + ";</script>");
+    .replace("<!--SITE_DATA-->", "<script>window.__SITE__=" + json + ";</script>")
+    .replace('href="/store.css"', 'href="/store.css?v=' + VERSION_ARCHIVOS + '"')
+    .replace('src="/store.js"', 'src="/store.js?v=' + VERSION_ARCHIVOS + '"');
 }
 
 // ---------------------------------------------------------------- CSV
@@ -1038,7 +1042,8 @@ const server = http.createServer(async (req, res) => {
         return f ? serveFile(res, f, "no-cache") : send(res, 404, "No encontrado");
       }
       if (!(adminHost && pathname.startsWith("/img/"))) {
-        const html = fs.readFileSync(path.join(ADMIN_DIR, "index.html"), "utf8").replace(/\{\{BASE\}\}/g, adminHost ? "" : "/admin");
+        const html = fs.readFileSync(path.join(ADMIN_DIR, "index.html"), "utf8").replace(/\{\{BASE\}\}/g, adminHost ? "" : "/admin")
+          .replace(/(assets\/admin\.(?:js|css))"/g, "$1?v=" + VERSION_ARCHIVOS + '"');
         return send(res, 200, html, {
           "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY"
         });
