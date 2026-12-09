@@ -322,12 +322,24 @@
     api("/api/orders", { cliente: { nombre: nombre, telefono: tel }, items: carrito, cupon: cupon ? cupon.codigo : "" }).then(function (r) {
       var t = (cfg.mensajePedido || "Hola! Quiero hacer este pedido:") + "\n";
       t += "Pedido " + r.numero + "\n";
-      r.items.forEach(function (i) { t += "- " + i.cantidad + " x " + i.nombre + (i.talle || i.color ? " (" + nombreVar(i.talle ? "talle " + i.talle : "", i.color) + ")" : "") + " (" + precio(i.precio * i.cantidad) + ")\n"; });
+      // "Talle único" no es una elección: no se muestra ni se pide confirmar.
+      var talleUnico = function (x) { return !x || /^\s*(talle\s+)?([úu]nico|u|tu|t\.?\s*u\.?)\s*$/i.test(x); };
+      var hayTalles = false;
+      r.items.forEach(function (i) {
+        var talle = talleUnico(i.talle) ? "" : i.talle;
+        if (talle) hayTalles = true;
+        t += "- " + i.cantidad + " x " + i.nombre + (talle || i.color ? " (" + nombreVar(talle ? "talle " + talle : "", i.color) + ")" : "") + " (" + precio(i.precio * i.cantidad) + ")\n";
+      });
       if (r.descuento) t += "Subtotal: " + precio(r.subtotal) + "\nCupón " + r.cupon + ": −" + precio(r.descuento) + "\n";
       t += "Total: " + precio(r.total) + "\n";
       if (nombre) t += "Nombre: " + nombre + "\n";
       if (tel) t += "Teléfono: " + tel + "\n";
-      if (cfg.cierrePedido) t += cfg.cierrePedido;
+      if (cfg.cierrePedido) {
+        var cierre = cfg.cierrePedido;
+        // Sin talles para elegir: "¿Me confirmás talles y cómo coordinamos?" → "¿Cómo coordinamos?"
+        if (!hayTalles) cierre = cierre.replace(/(me\s+)?confirm[áa]s\s+(los\s+)?talles?\s+y\s+/i, "").replace(/¿\s*([a-záéíóúñ])/i, function (m, c) { return "¿" + c.toUpperCase(); });
+        t += cierre;
+      }
       var url = "https://wa.me/" + String(cfg.whatsapp || "").replace(/\D/g, "") + "?text=" + encodeURIComponent(t);
       carrito = []; cupon = null; guardarCarrito();
       dibujarCarrito("¡Listo! Tu pedido <strong>" + esc(r.numero) + '</strong> quedó registrado. Si WhatsApp no se abrió, <a href="' + esc(url) + '" target="_blank" rel="noopener">tocá acá para enviarlo</a>.');
